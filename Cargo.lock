@@ -229,6 +229,8 @@ dependencies = [
 name = "driver"
 version = "0.1.0"
 dependencies = [
+ "kuai-executor",
+ "kuai-ir",
  "sema",
  "syntax",
 ]
@@ -379,6 +381,8 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "driver",
+ "kuai-executor",
+ "kuai-ir",
  "kurt",
  "logos",
  "miette",
@@ -388,6 +392,17 @@ dependencies = [
  "syntax",
  "thiserror",
 ]
+
+[[package]]
+name = "kuai-executor"
+version = "0.1.0"
+dependencies = [
+ "kuai-ir",
+]
+
+[[package]]
+name = "kuai-ir"
+version = "0.1.0"
 
 [[package]]
 name = "kurt"

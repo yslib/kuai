@@ -19,6 +19,8 @@ KW_IN         = "in" ;
 KW_STEP       = "step" ;
 KW_BREAK      = "break" ;
 KW_CONTINUE   = "continue" ;
+KW_TRUE       = "true" ;
+KW_FALSE      = "false" ;
 
 (* Primitive Types *)
 TYPE_BOOL     = "bool" ;
@@ -32,8 +34,10 @@ TYPE_F64      = "f64" ;
 
 (* Literals & Identifiers *)
 (* Regex patterns from lexer.rs *)
-(* FLOAT_LITERAL: -?(?:0|[1-9]\d*)\.\d+(?:[eE][+-]?\d+)? | -?\.\d+(?:[eE][+-]?\d+)? *)
-(* INTEGER_LITERAL: -?(?:0|[1-9]\d*) *)
+(* FLOAT_LITERAL: (?:0|[1-9]\d*)\.\d+(?:[eE][+-]?\d+)? | \.\d+(?:[eE][+-]?\d+)? *)
+(* INTEGER_LITERAL: (?:0|[1-9]\d*) *)
+(* A leading minus is parsed as an operator. Integer literals must fit i64,
+   including the special signed minimum -9223372036854775808; floats must be finite. *)
 (* STRING_LITERAL: "([^"\\]|\\[\s\S])*"" *)
 (* IDENTIFIER: [a-zA-Z_][a-zA-Z0-9_]* *)
 (* ATTRIBUTE_TAG: @[a-zA-Z_][a-zA-Z0-9_]* *)
@@ -62,7 +66,9 @@ SLASH         = "/" ;
 EQ            = "==" ;
 NE            = "!=" ;
 LT            = "<" ;
+LE            = "<=" ;
 GT            = ">" ;
+GE            = ">=" ;
 
 (* ========================================== *)
 (* 2. Syntax Structure (Grammar) *)
@@ -143,23 +149,25 @@ tensor_shape    = LBRACKET, expr, { COMMA, expr }, RBRACKET ;
 (* Expressions (Pratt Parser structure implied) *)
 (* Precedence (lowest to highest):
    1. Assignment (=) - handled in statement grammar
-   2. Logical OR (||) - not implemented in parser.rs yet
-   3. Logical AND (&&) - not implemented in parser.rs yet
-   4. Equality (==, !=) - not implemented in infix_binding_power yet
-   5. Comparison (<, >, <=, >=) - not implemented in infix_binding_power yet
-   6. Term (+, -) -> (3, 4)
-   7. Factor (*, /) -> (5, 6)
-   8. Call (()), Index ([]), Member (.), Swizzle -> (7, 8) / (9, 10)
-   9. Prefix (-, !) -> not implemented in parse_expr prefix match yet
+   2. Equality (==, !=) -> (1, 2)
+   3. Comparison (<, >, <=, >=) -> (3, 4)
+   4. Term (+, -) -> (5, 6)
+   5. Factor (*, /) -> (7, 8)
+   6. Prefix (-) -> 9
+   7. Call (()), Index ([]), Member (.), Namespace (::) -> (11, 12)
+   Binary operators are left associative. Logical operators are not implemented.
 *)
 
 expr            = binary_expr ;
 
 (* Simplified view of expression hierarchy for EBNF *)
-binary_expr     = term_expr ; (* Recursive structure hidden in Pratt implementation *)
+binary_expr     = equality_expr ;
+equality_expr   = comparison_expr, { ( EQ | NE ), comparison_expr } ;
+comparison_expr = term_expr, { ( LT | LE | GT | GE ), term_expr } ;
 
 term_expr       = factor_expr, { ( PLUS | MINUS ), factor_expr } ;
-factor_expr     = postfix_expr, { ( STAR | SLASH ), postfix_expr } ;
+factor_expr     = unary_expr, { ( STAR | SLASH ), unary_expr } ;
+unary_expr      = MINUS, unary_expr | postfix_expr ;
 
 postfix_expr    = primary_expr, { postfix_op } ;
 postfix_op      = member_access
@@ -175,11 +183,15 @@ namespace_access = DOUBLE_COLON, IDENTIFIER ; (* Only after identifier *)
 primary_expr    = INTEGER_LITERAL
                 | FLOAT_LITERAL
                 | STRING_LITERAL
+                | KW_TRUE
+                | KW_FALSE
                 | IDENTIFIER
                 | array_literal
                 | LPAREN, expr, RPAREN ;
 
 array_literal   = LBRACKET, expr, { ( COMMA | " " ), expr }, RBRACKET ;
+(* Subtraction is whitespace-independent: [1 -2] is one subtraction expression.
+   Use [1, -2] for separate positive and negative elements. *)
 
 argument_list   = [ argument, { COMMA, argument } ] ;
 argument        = [ IDENTIFIER, ASSIGN ], expr ; (* Named or Positional *)

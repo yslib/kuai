@@ -56,3 +56,67 @@ fn test_parser_unclosed_block_does_not_loop_forever() {
         "missing expected unclosed block diagnostic"
     );
 }
+
+#[test]
+fn lexical_errors_at_start_are_diagnostics() {
+    for source in ["$", "$ return 2;"] {
+        let mut interner = Interner::new();
+        let result = Parser::new(source, &mut interner).parse();
+        assert!(result.has_errors(), "{source} must not parse successfully");
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.span == (0..1))
+        );
+    }
+}
+
+#[test]
+fn lexical_errors_after_statements_do_not_silently_truncate_input() {
+    let mut interner = Interner::new();
+    let result = Parser::new("print(1); $ print(2);", &mut interner).parse();
+    assert!(
+        result.has_errors(),
+        "invalid source must not parse successfully"
+    );
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.span == (10..11))
+    );
+    assert_eq!(
+        result.output.unwrap().stmts.len(),
+        2,
+        "parsing should continue after the invalid token"
+    );
+}
+
+#[test]
+fn unclosed_index_access_reports_an_error_without_panicking() {
+    for source in ["return x[1;", "return x[1"] {
+        let mut interner = Interner::new();
+        let result = Parser::new(source, &mut interner).parse();
+        assert!(result.has_errors());
+        assert!(
+            result
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.message.contains("Expected ']'"))
+        );
+    }
+}
+
+#[test]
+fn crlf_line_endings_parse_like_lf() {
+    let mut interner = Interner::new();
+    let lf = Parser::new("let x=1;\nreturn x;", &mut interner).parse();
+    let crlf = Parser::new("let x=1;\r\nreturn x;", &mut interner).parse();
+    assert!(lf.is_ok(), "{:?}", lf.diagnostics);
+    assert!(crlf.is_ok(), "{:?}", crlf.diagnostics);
+    assert_eq!(
+        print_ast(&lf.output.unwrap(), &interner),
+        print_ast(&crlf.output.unwrap(), &interner)
+    );
+}

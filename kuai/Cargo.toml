@@ -13,6 +13,8 @@ kurt = { path = "../crates/kurt", default-features = false }
 syntax = { path = "../crates/kuai-syntax" }
 sema = { path = "../crates/kuai-sema" }
 driver = { path = "../crates/kuai-driver" }
+kuai-ir = { path = "../crates/kuai-ir" }
+kuai-executor = { path = "../crates/kuai-executor" }
 
 rustyline = "17.0.2"
 miette = {version= "7.6.0", features = ["fancy"]}

@@ -8,7 +8,7 @@ use driver::session::{Session, TargetArch};
 use miette::Report;
 use rustyline::error::ReadlineError;
 use rustyline::{Config, DefaultEditor, EditMode};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -37,36 +37,30 @@ struct Args {
     listen: Option<SocketAddr>,
 }
 
-fn compile_and_run(input: &str, ctx: &mut Context, compiler: &Compiler, session: &Session) {
+fn compile_and_run(
+    input: &str,
+    ctx: &mut Context,
+    compiler: &Compiler,
+    session: &Session,
+) -> miette::Result<()> {
     let result = compiler.compile(session, ctx, input);
-
-    // Print diagnostics
     for diag in &result.diagnostics {
         let adapter = diagnostic::render_as_miette(diag, "stdin".to_string(), input.to_string());
-        println!("{:?}", Report::new(adapter));
+        eprintln!("{:?}", Report::new(adapter));
     }
-
-    // Print summary
-    if result.is_ok() {
-        if result.diagnostics.is_empty() {
-            println!("✨ Compilation successful.");
-        } else {
-            println!(
-                "✨ Compilation successful with {} warning(s).",
-                result.warnings().len()
-            );
-        }
-    } else if result.output.is_some() {
-        println!(
-            "⚠️  Compilation completed with {} error(s).",
-            result.errors().len()
-        );
-    } else {
-        println!(
-            "❌ Compilation failed with {} error(s).",
-            result.errors().len()
-        );
+    if !result.is_ok() {
+        return Err(miette::miette!("Compilation failed"));
     }
+    let mut output = std::io::stdout().lock();
+    let value = kuai_executor::execute(&result.output.unwrap(), &mut output)
+        .map_err(|error| miette::miette!("{error}"))?;
+    if value != kuai_ir::Value::Unit {
+        writeln!(output, "{value}").map_err(|error| miette::miette!("Output failed: {error}"))?;
+    }
+    output
+        .flush()
+        .map_err(|error| miette::miette!("Output failed: {error}"))?;
+    Ok(())
 }
 
 fn start_tcp_server(
@@ -89,7 +83,10 @@ fn start_tcp_server(
                     Ok(_) => {
                         let mut ctx = shared_ctx.lock().unwrap();
                         println!(">> {}", buffer);
-                        compile_and_run(&buffer, &mut ctx, &compiler, &session);
+                        if let Err(error) = compile_and_run(&buffer, &mut ctx, &compiler, &session)
+                        {
+                            eprintln!("{error:?}");
+                        }
                     }
                     Err(e) => {
                         println!("Failed to read from connection: {}", e);
@@ -197,7 +194,9 @@ fn run_repl(
         }
         rl.add_history_entry(final_input).ok();
         let mut ctx = shared_ctx.lock().unwrap();
-        compile_and_run(final_input, &mut ctx, &compiler, &session);
+        if let Err(error) = compile_and_run(final_input, &mut ctx, &compiler, session) {
+            eprintln!("{error:?}");
+        }
     }
 
     rl.save_history("history.txt").ok();
@@ -221,15 +220,13 @@ fn main() -> miette::Result<()> {
     if let Some(code) = args.execute {
         let shared_ctx = Arc::clone(&ctx);
         let mut a = shared_ctx.lock().unwrap();
-        compile_and_run(&code, &mut a, &compiler, &session);
-        return Ok(());
+        return compile_and_run(&code, &mut a, &compiler, &session);
     } else if let Some(file_path) = args.file {
         let code = std::fs::read_to_string(&file_path)
             .map_err(|e| miette::miette!("Failed to read file {}: {}", file_path.display(), e))?;
         let shared_ctx = Arc::clone(&ctx);
         let mut ctx = shared_ctx.lock().unwrap();
-        compile_and_run(&code, &mut ctx, &compiler, &session);
-        return Ok(());
+        return compile_and_run(&code, &mut ctx, &compiler, &session);
     }
     if let Some(addr) = args.listen {
         let shared_ctx = Arc::clone(&ctx);

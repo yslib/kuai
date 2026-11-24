@@ -12,7 +12,7 @@ fn line_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
 
 #[derive(Logos, Debug, PartialEq, Clone)]
 // Skip whitespace and newlines; vector parsing uses bracket context, not line breaks.
-#[logos(skip r"[ \t\n\f]+")]
+#[logos(skip r"[ \t\r\n\f]+")]
 pub enum Token {
     // ============================================
     // 1. Keywords
@@ -56,6 +56,11 @@ pub enum Token {
     #[token("continue")]
     KwContinue,
 
+    #[token("true")]
+    KwTrue,
+    #[token("false")]
+    KwFalse,
+
     // Primitive type keywords (reserved even with gradual typing).
     #[token("bool")]
     TypeBool,
@@ -85,14 +90,15 @@ pub enum Token {
     // ============================================
     // 3. Literals
     // ============================================
-    // Floating-point numbers: supports 1.0, 0.1, 1e10, 1.2e-5.
+    // Floating-point numbers: supports 1.0, 0.1, .5, 1.2e-5.
+    // A leading minus is an operator, so x-1 and x - 1 tokenize identically.
     // Note: must precede Integer or use a greedier match.
-    #[regex(r"-?(?:0|[1-9]\d*)\.\d+(?:[eE][+-]?\d+)?")]
-    #[regex(r"-?\.\d+(?:[eE][+-]?\d+)?")]
+    #[regex(r"(?:0|[1-9]\d*)\.\d+(?:[eE][+-]?\d+)?")]
+    #[regex(r"\.\d+(?:[eE][+-]?\d+)?")]
     FloatLiteral,
 
     // Integers
-    #[regex(r"-?(?:0|[1-9]\d*)")]
+    #[regex(r"(?:0|[1-9]\d*)")]
     IntegerLiteral,
 
     // String literals (for import "path" or attribute arguments).
@@ -165,8 +171,12 @@ pub enum Token {
     Ne,
     #[token("<")]
     Lt,
+    #[token("<=")]
+    Le,
     #[token(">")]
     Gt,
+    #[token(">=")]
+    Ge,
 
     // Comment handling (Logos ignores the matched text when the callback returns Skip).
     #[regex(r"//", line_comment)]

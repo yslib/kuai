@@ -214,6 +214,7 @@ pub struct GenericParam {
 pub enum Expr {
     Literal(Literal),
     Variable(Ident),
+    Negate(Box<Expr>),
 
     // Binary operation: a + b
     Binary {
@@ -254,6 +255,7 @@ pub enum Expr {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
+    Bool(bool),
     Float(f64),
     Int(i64),
     String(String),
@@ -261,6 +263,12 @@ pub enum Literal {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BinaryOp {
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
     Plus,
     Minus,
     Star,

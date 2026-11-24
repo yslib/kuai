@@ -35,17 +35,15 @@ pub struct Parser<'source> {
 
 impl<'source> Parser<'source> {
     pub fn new(source: &'source str, interner: &'source mut Interner) -> Self {
-        let mut lexer = Token::lexer(source);
-        let current_token = lexer.next().and_then(|r| r.ok());
-        let current_slice = lexer.slice();
-
-        Self {
-            lexer,
+        let mut parser = Self {
+            lexer: Token::lexer(source),
             interner,
-            current_token,
-            current_slice,
+            current_token: None,
+            current_slice: "",
             diagnostics: Vec::new(),
-        }
+        };
+        parser.advance();
+        parser
     }
 
     // --- Basic utilities ---
@@ -55,8 +53,21 @@ impl<'source> Parser<'source> {
     }
 
     fn advance(&mut self) {
-        self.current_token = self.lexer.next().and_then(|r| r.ok());
-        self.current_slice = self.lexer.slice();
+        loop {
+            let token = self.lexer.next();
+            self.current_slice = self.lexer.slice();
+            match token {
+                Some(Ok(token)) => {
+                    self.current_token = Some(token);
+                    break;
+                }
+                Some(Err(_)) => self.report_error("Invalid token"),
+                None => {
+                    self.current_token = None;
+                    break;
+                }
+            }
+        }
     }
 
     /// skip tokens until a reasonable point to continue parsing
@@ -95,19 +106,6 @@ impl<'source> Parser<'source> {
         } else {
             self.report_error(msg);
             false
-        }
-    }
-
-    // Consume the expected token or panic (production code should return a Result).
-    fn consume(&mut self, token: Token, msg: &str) {
-        //self.advance();
-        if self.check(token.clone()) {
-            self.advance();
-        } else {
-            panic!(
-                "Syntax Error: expected {:?}, got {:?} ({})",
-                token, self.current_token, msg
-            );
         }
     }
 
@@ -919,24 +917,66 @@ impl<'source> Parser<'source> {
     // --- Expression parsing (the core of the Pratt parser) ---
     fn infix_binding_power(&self, op: &BinaryOp) -> (u8, u8) {
         match op {
-            BinaryOp::Plus | BinaryOp::Minus => (3, 4),
-            BinaryOp::Star | BinaryOp::Slash => (5, 6),
+            BinaryOp::Equal | BinaryOp::NotEqual => (1, 2),
+            BinaryOp::Less | BinaryOp::LessEqual | BinaryOp::Greater | BinaryOp::GreaterEqual => {
+                (3, 4)
+            }
+            BinaryOp::Plus | BinaryOp::Minus => (5, 6),
+            BinaryOp::Star | BinaryOp::Slash => (7, 8),
         }
+    }
+
+    fn parse_numeric_literal(&mut self) -> Expr {
+        let literal = match self.current_token {
+            Some(Token::IntegerLiteral) => self.current_slice.parse::<i64>().ok().map(Literal::Int),
+            Some(Token::FloatLiteral) => self
+                .current_slice
+                .parse::<f64>()
+                .ok()
+                .filter(|value| value.is_finite())
+                .map(Literal::Float),
+            _ => unreachable!("numeric literal parser requires a numeric token"),
+        };
+        let expr = match literal {
+            Some(literal) => Expr::Literal(literal),
+            None => {
+                self.report_error("Numeric literal is out of range");
+                Expr::Error(self.lexer.span())
+            }
+        };
+        self.advance();
+        expr
     }
 
     // binding_power: how tightly the current operator binds.
     fn parse_expr(&mut self, min_bp: u8) -> Expr {
         // 1. Prefix handling: literals, variables, (, [
         let mut left = match self.current_token {
-            Some(Token::IntegerLiteral) => {
-                let val = self.current_slice.parse().unwrap();
+            Some(Token::IntegerLiteral | Token::FloatLiteral) => self.parse_numeric_literal(),
+            Some(Token::KwTrue | Token::KwFalse) => {
+                let value = self.check(Token::KwTrue);
                 self.advance();
-                Expr::Literal(Literal::Int(val))
+                Expr::Literal(Literal::Bool(value))
             }
-            Some(Token::FloatLiteral) => {
-                let val = self.current_slice.parse().unwrap();
+            Some(Token::Minus) => {
                 self.advance();
-                Expr::Literal(Literal::Float(val))
+                // The magnitude of i64::MIN cannot be parsed as a positive i64.
+                if self.check(Token::IntegerLiteral) && self.current_slice == "9223372036854775808"
+                {
+                    self.advance();
+                    Expr::Literal(Literal::Int(i64::MIN))
+                } else {
+                    let operand = self.parse_expr(9);
+                    match operand {
+                        Expr::Literal(Literal::Int(value)) if value != i64::MIN => {
+                            Expr::Literal(Literal::Int(-value))
+                        }
+                        Expr::Literal(Literal::Float(value)) => {
+                            Expr::Literal(Literal::Float(-value))
+                        }
+                        operand => Expr::Negate(Box::new(operand)),
+                    }
+                }
             }
             Some(Token::Identifier) => {
                 let ident = self.parse_identifier();
@@ -973,6 +1013,12 @@ impl<'source> Parser<'source> {
                 Some(Token::Star) => BinaryOp::Star,
                 Some(Token::Minus) => BinaryOp::Minus,
                 Some(Token::Slash) => BinaryOp::Slash,
+                Some(Token::Eq) => BinaryOp::Equal,
+                Some(Token::Ne) => BinaryOp::NotEqual,
+                Some(Token::Lt) => BinaryOp::Less,
+                Some(Token::Le) => BinaryOp::LessEqual,
+                Some(Token::Gt) => BinaryOp::Greater,
+                Some(Token::Ge) => BinaryOp::GreaterEqual,
                 Some(Token::Dot) => {
                     // Member/swizzle access
                     self.advance();
@@ -985,7 +1031,7 @@ impl<'source> Parser<'source> {
                 }
                 Some(Token::DoubleColon) => {
                     // turbo-fish style generic call: function::<T1, T2>(args...)
-                    let (l_bp, _) = (9, 10);
+                    let (l_bp, _) = (11, 12);
                     if l_bp < min_bp {
                         break;
                     }
@@ -1029,7 +1075,7 @@ impl<'source> Parser<'source> {
                 Some(Token::LParen) => {
                     // func call: function(args...)
                     //
-                    let (l_bp, _) = (7, 8);
+                    let (l_bp, _) = (11, 12);
 
                     if l_bp < min_bp {
                         break;
@@ -1112,7 +1158,7 @@ impl<'source> Parser<'source> {
                 }
             }
         }
-        self.consume(Token::RBracket, "Expected ']' at end of index access");
+        self.expect(Token::RBracket, "Expected ']' at end of index access");
         Expr::Index {
             target: Box::new(target),
             indices,

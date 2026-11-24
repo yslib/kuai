@@ -1,166 +1,117 @@
-use crate::attr::traits::*;
 use crate::context::Context;
-use crate::diagnostic::{CompileResult, Diagnostic};
-use crate::pipeline::Pipeline;
+use crate::diagnostic::{CompileResult, Diagnostic, Severity};
+use crate::lowering;
 use crate::session::Session;
-use sema::resolver::Resolver;
-use std::sync::Arc;
-use syntax::ast::*;
+use kuai_ir::opcode;
 use syntax::parser::Parser;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Compiler;
 
 impl Compiler {
     pub fn new() -> Self {
-        Compiler
+        Self
     }
 
+    /// Compile a standalone scalar script. Session-level extensions are deferred.
     pub fn compile(
         &self,
-        sess: &Session,
-        ctx: &mut Context,
+        _session: &Session,
+        context: &mut Context,
         source: &str,
-    ) -> CompileResult<Module> {
-        let pipeline = Pipeline::new(&sess.attr_registry);
-        let mut diagnostics = Vec::new();
-
-        // Stage 1: Parse
-        let mut parser = Parser::new(source, &mut ctx.interner);
-        let parse_result = parser.parse();
-
-        // Collect parse diagnostics
-        diagnostics.extend(parse_result.diagnostics.into_iter().map(Diagnostic::from));
-
-        // If parsing failed completely (no output), return early
-        let module = match parse_result.output {
-            Some(m) => m,
-            None => return CompileResult::err(diagnostics),
+    ) -> CompileResult<opcode::Program> {
+        let parsed = Parser::new(source, &mut context.interner).parse();
+        let mut diagnostics: Vec<Diagnostic> = parsed
+            .diagnostics
+            .into_iter()
+            .map(Diagnostic::from)
+            .collect();
+        if diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic.severity, Severity::Error))
+        {
+            return CompileResult::err(diagnostics);
+        }
+        let Some(ast) = parsed.output else {
+            return CompileResult::err(diagnostics);
         };
-
-        let mut stmts = module.stmts;
-
-        // Stage 2: Raw Stage (Attribute Transform)
-        stmts = match self.apply_stage(ctx, stmts, CompileStage::Raw, &pipeline) {
-            Ok(s) => s,
-            Err(errs) => {
-                diagnostics.extend(errs);
-                // Return early with what we have
-                return CompileResult::with_diagnostics(
-                    Module {
-                        stmts: Vec::new(),
-                        top_level_attributes: module.top_level_attributes,
-                        span: module.span,
-                    },
-                    diagnostics,
-                );
+        let hir = match lowering::hir::lower(&ast, &context.interner) {
+            Ok(hir) => hir,
+            Err(error) => {
+                diagnostics.push(error);
+                return CompileResult::err(diagnostics);
             }
         };
-
-        // Stage 3: Semantic Analysis (Resolving Symbols)
-        let mut resolver = Resolver::new(&ctx.interner, Arc::clone(&ctx.global_scope));
-        let temp_module = Module {
-            stmts: stmts.clone(),
-            top_level_attributes: module.top_level_attributes.clone(),
-            span: module.span.clone(),
-        };
-        resolver.resolve(&temp_module);
-        diagnostics.extend(resolver.diagnostics().iter().cloned().map(Diagnostic::from));
-
-        // Stage 4: Resolved Stage
-        stmts = match self.apply_stage(ctx, stmts, CompileStage::Resolved, &pipeline) {
-            Ok(s) => s,
-            Err(errs) => {
-                diagnostics.extend(errs);
-                // Return early with partial result
-                return CompileResult::with_diagnostics(
-                    Module {
-                        stmts: Vec::new(),
-                        top_level_attributes: module.top_level_attributes,
-                        span: module.span,
-                    },
-                    diagnostics,
-                );
-            }
-        };
-
-        // Stage 5: Analyzed Stage (Code Generation / Lowering to IR)
-        stmts = match self.apply_stage(ctx, stmts, CompileStage::Analyzed, &pipeline) {
-            Ok(s) => s,
-            Err(errs) => {
-                diagnostics.extend(errs);
-                // Return early with partial result
-                return CompileResult::with_diagnostics(
-                    Module {
-                        stmts: Vec::new(),
-                        top_level_attributes: module.top_level_attributes,
-                        span: module.span,
-                    },
-                    diagnostics,
-                );
-            }
-        };
-
-        let final_module = Module {
-            stmts,
-            top_level_attributes: module.top_level_attributes,
-            span: module.span,
-        };
-
-        CompileResult::with_diagnostics(final_module, diagnostics)
-    }
-
-    fn apply_stage(
-        &self,
-        ctx: &Context,
-        stmts: Vec<Stmt>,
-        stage: CompileStage,
-        pipeline: &Pipeline,
-    ) -> Result<Vec<Stmt>, Vec<Diagnostic>> {
-        let mut result = Vec::new();
-        let mut diagnostics = Vec::new();
-
-        for stmt in stmts {
-            let action = pipeline.apply(
-                ctx,
-                stmt.clone(),
-                stage,
-                &AttrEnvironment {
-                    parent: None,
-                    local_attrs: &[],
-                    delta_meta: AttrMetadata::new(),
-                },
-            );
-
-            match action {
-                Ok(AttrAction::Continue(s)) => result.push(s),
-                Ok(AttrAction::SkipChildren(s)) => result.push(s),
-                Ok(AttrAction::Terminal(s)) => {
-                    result.push(s);
-                    break;
-                }
-                Ok(AttrAction::Lowered(_artifact)) => {
-                    // Store artifact for later use
-                    // For now, we just skip it
-                    continue;
-                }
-                Err(diags) => {
-                    diagnostics.extend(diags);
-                    // Continue processing other statements
-                }
+        let mir = lowering::mir::lower(&hir);
+        let lir = lowering::lir::lower(&mir);
+        match lowering::opcode::lower(&lir) {
+            Ok(program) => CompileResult::with_diagnostics(program, diagnostics),
+            Err(message) => {
+                diagnostics.push(Diagnostic::error(Severity::Error, ast.span, message));
+                CompileResult::err(diagnostics)
             }
         }
-
-        if !diagnostics.is_empty() {
-            return Err(diagnostics);
-        }
-
-        Ok(result)
     }
 }
 
-impl Default for Compiler {
-    fn default() -> Self {
-        Self::new()
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::attr::registry::AttributeRegistry;
+    use crate::session::TargetArch;
+    use kuai_ir::Value;
+    use std::sync::Arc;
+
+    fn run(source: &str) -> (Value, String) {
+        let session = Session {
+            target_arch: TargetArch::X86_64,
+            attr_registry: Arc::new(AttributeRegistry::new()),
+        };
+        let compiled = Compiler::new().compile(&session, &mut Context::new(), source);
+        assert!(compiled.is_ok(), "{:?}", compiled.diagnostics);
+        let mut output = Vec::new();
+        let value = kuai_executor::execute(&compiled.output.unwrap(), &mut output).unwrap();
+        (value, String::from_utf8(output).unwrap())
+    }
+
+    #[test]
+    fn mutable_locals_are_read_at_each_evaluation() {
+        assert_eq!(
+            run("let a=2; let b=3; let s=a+b; print(s*s); s=7; return s*s;"),
+            (Value::Int(49), "25\n".into())
+        );
+        assert_eq!(run("let x=1; let y=x; x=2; return y;").0, Value::Int(1));
+    }
+
+    #[test]
+    fn nested_control_flow_preserves_loop_targets_and_bound_values() {
+        assert_eq!(
+            run("
+            let end=4; let stride=1; let total=0;
+            for i in 0..end step stride {
+                end=0; stride=0;
+                if i==1 { continue; }
+                for j in 3..0 step -1 {
+                    if j==2 { break; }
+                    total=total+i+j;
+                }
+            }
+            if total==14 { print(total); } else { return 0; }
+            return total;
+        "),
+            (Value::Int(14), "14\n".into())
+        );
+    }
+
+    #[test]
+    fn block_shadowing_and_early_returns_preserve_scope() {
+        assert_eq!(
+            run("let x=3; if true { let x=7; print(x); } return x;"),
+            (Value::Int(3), "7\n".into())
+        );
+        assert_eq!(
+            run("for i in 0..10 { if i==2 { return i; } } return 0;").0,
+            Value::Int(2)
+        );
     }
 }

@@ -6,3 +6,7 @@ edition = "2024"
 
 syntax = { path = "../kuai-syntax" }
 sema = { path = "../kuai-sema" }
+kuai-ir = { path = "../kuai-ir" }
+
+[dev-dependencies]
+kuai-executor = { path = "../kuai-executor" }

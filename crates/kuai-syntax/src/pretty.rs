@@ -66,6 +66,7 @@ impl Pretty for Literal {
         D::Doc: Clone,
     {
         match self {
+            Literal::Bool(value) => alloc.text(format!("(<bool> {})", value)),
             Literal::Float(f) => alloc.text(format!("(<f64> {})", f)),
             Literal::Int(i) => alloc.text(format!("(<i64> {})", i)),
             Literal::String(s) => alloc.text(format!("(<str> {:?})", s)),
@@ -135,6 +136,12 @@ impl Pretty for BinaryOp {
         D::Doc: Clone,
     {
         match self {
+            BinaryOp::Equal => alloc.text("<==>"),
+            BinaryOp::NotEqual => alloc.text("<!=>"),
+            BinaryOp::Less => alloc.text("<<>"),
+            BinaryOp::LessEqual => alloc.text("<<=>"),
+            BinaryOp::Greater => alloc.text("<>>"),
+            BinaryOp::GreaterEqual => alloc.text("<>=>"),
             BinaryOp::Plus => alloc.text("<+>"),
             BinaryOp::Minus => alloc.text("<->"),
             BinaryOp::Star => alloc.text("<*>"),
@@ -152,6 +159,11 @@ impl Pretty for Expr {
         match &self {
             Expr::Literal(lit) => lit.to_doc(alloc, ctx),
             Expr::Variable(ident) => ident.to_doc(alloc, ctx),
+            Expr::Negate(expr) => alloc
+                .text("(<negate> ")
+                .append(expr.to_doc(alloc, ctx))
+                .append(alloc.text(")"))
+                .group(),
             Expr::Binary { left, op, right } => alloc
                 .text("(")
                 .append(op.to_doc(alloc, ctx))

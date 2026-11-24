@@ -288,6 +288,7 @@ impl<'ctx> Resolver<'ctx> {
                 self.resolve_expr(left);
                 self.resolve_expr(right);
             }
+            Expr::Negate(expr) => self.resolve_expr(expr),
             Expr::MemberAccess { target, .. } => {
                 self.resolve_expr(target);
                 // Member name doesn't need to be resolved here

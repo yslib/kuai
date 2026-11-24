@@ -1,0 +1,135 @@
+//! Resolved, structured control flow with flat, body-owned expression/block tables.
+use crate::storage::{Idx, IndexVec};
+use crate::{BinaryOp, Value};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct LocalId(u32);
+
+impl Idx for LocalId {
+    fn new(index: usize) -> Self {
+        Self(u32::try_from(index).expect("LocalId index exceeds u32::MAX"))
+    }
+    fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ExprId(u32);
+
+impl Idx for ExprId {
+    fn new(index: usize) -> Self {
+        Self(u32::try_from(index).expect("ExprId index exceeds u32::MAX"))
+    }
+    fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BlockId(u32);
+
+impl Idx for BlockId {
+    fn new(index: usize) -> Self {
+        Self(u32::try_from(index).expect("BlockId index exceeds u32::MAX"))
+    }
+    fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Program {
+    pub locals: IndexVec<LocalId, ()>,
+    pub expressions: IndexVec<ExprId, Expression>,
+    pub blocks: IndexVec<BlockId, Block>,
+    pub body: BlockId,
+}
+
+impl Default for Program {
+    fn default() -> Self {
+        let mut blocks = IndexVec::new();
+        let body = blocks.push(Block::default());
+        Self {
+            locals: IndexVec::new(),
+            expressions: IndexVec::new(),
+            blocks,
+            body,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Block {
+    pub statements: Vec<Statement>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Expression {
+    Constant(Value),
+    Local(LocalId),
+    Negate(ExprId),
+    Binary {
+        op: BinaryOp,
+        left: ExprId,
+        right: ExprId,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Statement {
+    Assign {
+        local: LocalId,
+        value: ExprId,
+    },
+    If {
+        condition: ExprId,
+        then_body: BlockId,
+        else_body: BlockId,
+    },
+    For {
+        local: LocalId,
+        start: ExprId,
+        end: ExprId,
+        step: ExprId,
+        body: BlockId,
+    },
+    Break,
+    Continue,
+    Return(ExprId),
+    Print(ExprId),
+    Evaluate(ExprId),
+}
+
+pub struct Builder<'a> {
+    program: &'a mut Program,
+}
+
+impl<'a> Builder<'a> {
+    pub fn new(program: &'a mut Program) -> Self {
+        Self { program }
+    }
+    pub fn local(&mut self) -> LocalId {
+        self.program.locals.push(())
+    }
+    pub fn block(&mut self) -> BlockId {
+        self.program.blocks.push(Block::default())
+    }
+    pub fn constant(&mut self, value: Value) -> ExprId {
+        self.program.expressions.push(Expression::Constant(value))
+    }
+    pub fn read_local(&mut self, local: LocalId) -> ExprId {
+        self.program.expressions.push(Expression::Local(local))
+    }
+    pub fn negate(&mut self, value: ExprId) -> ExprId {
+        self.program.expressions.push(Expression::Negate(value))
+    }
+    pub fn binary(&mut self, op: BinaryOp, left: ExprId, right: ExprId) -> ExprId {
+        self.program
+            .expressions
+            .push(Expression::Binary { op, left, right })
+    }
+    pub fn append(&mut self, block: BlockId, statement: Statement) {
+        self.program.blocks[block].statements.push(statement);
+    }
+}
