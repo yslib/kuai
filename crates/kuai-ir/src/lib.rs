@@ -1,10 +1,12 @@
 //! Data shared by lowering stages and the scalar bytecode executor.
 
+pub mod function;
 pub mod hir;
 pub mod lir;
 pub mod mir;
 pub mod opcode;
 pub mod storage;
+use function::FunctionId;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -62,8 +64,10 @@ pub enum Operation<Register> {
         dst: Register,
         src: Register,
     },
-    Print {
-        src: Register,
+    Call {
+        dst: Register,
+        function: FunctionId,
+        args: Vec<Register>,
     },
     /// Require integer range operands and a nonzero step, even for an empty range.
     CheckRange {
@@ -100,7 +104,15 @@ impl<R: Copy> Operation<R> {
                 dst: map(*dst),
                 src: map(*src),
             },
-            Self::Print { src } => Operation::Print { src: map(*src) },
+            Self::Call {
+                dst,
+                function,
+                args,
+            } => Operation::Call {
+                dst: map(*dst),
+                function: *function,
+                args: args.iter().copied().map(&mut map).collect(),
+            },
             Self::CheckRange { start, end, step } => Operation::CheckRange {
                 start: map(*start),
                 end: map(*end),

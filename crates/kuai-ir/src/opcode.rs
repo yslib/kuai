@@ -2,11 +2,14 @@
 //! integer slots and jump targets are instruction offsets. Per-run values belong
 //! to the executor; the plan has no dependency on compiler storage.
 use crate::Operation;
+use crate::function::{ExternalFunction, FunctionId};
+use crate::storage::IndexVec;
 
 pub type Register = usize;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
+    pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub register_count: usize,
     pub instructions: Vec<Instruction>,
 }

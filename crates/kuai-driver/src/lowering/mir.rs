@@ -3,7 +3,10 @@ use kuai_ir::{BinaryOp, Value, hir, mir};
 use std::collections::HashMap;
 
 pub fn lower(source: &hir::Program) -> mir::Program {
-    let mut program = mir::Program::default();
+    let mut program = mir::Program {
+        functions: source.functions.clone(),
+        ..Default::default()
+    };
     let mut builder = mir::Builder::new(&mut program);
     let locals = source
         .locals
@@ -49,6 +52,13 @@ impl Lowerer<'_, '_> {
         }
         let source = self.source;
         let value = match &source.expressions[id] {
+            hir::Expression::Call { function, args } => {
+                let args: Vec<_> = args
+                    .iter()
+                    .map(|arg| self.expression_inner(*arg, values))
+                    .collect();
+                self.builder.call(*function, &args)
+            }
             hir::Expression::Constant(value) => self.builder.constant(value.clone()),
             hir::Expression::Local(local) => self.builder.copy(self.locals[local]),
             hir::Expression::Negate(operand) => {
@@ -78,10 +88,6 @@ impl Lowerer<'_, '_> {
                 }
                 hir::Statement::Evaluate(value) => {
                     self.expression(*value);
-                }
-                hir::Statement::Print(value) => {
-                    let src = self.expression(*value);
-                    self.builder.print(src);
                 }
                 hir::Statement::Return(value) => {
                     let src = self.expression(*value);
@@ -189,7 +195,15 @@ mod tests {
         let linear = crate::lowering::lir::lower(program);
         let encoded = crate::lowering::opcode::lower(&linear).unwrap();
         let mut output = Vec::new();
-        let value = kuai_executor::execute(&encoded, &mut output).unwrap();
+        let value = kuai_executor::execute(
+            &encoded,
+            &mut kuai_executor::host::Host::new(
+                &mut std::io::empty(),
+                &mut output,
+                &mut std::io::sink(),
+            ),
+        )
+        .unwrap();
         (value, String::from_utf8(output).unwrap())
     }
 
@@ -255,7 +269,13 @@ mod tests {
             );
             let read = builder.read_local(local);
             let square = builder.binary(BinaryOp::Multiply, read, read);
-            builder.append(root, hir::Statement::Print(square));
+            let function = builder.external(kuai_ir::function::ExternalFunction {
+                symbol: "sys_print".into(),
+                parameters: vec![kuai_ir::function::ValueType::Any],
+                result: kuai_ir::function::ValueType::Unit,
+            });
+            let printed = builder.call(function, &[square]);
+            builder.append(root, hir::Statement::Evaluate(printed));
             let second = builder.constant(Value::Int(3));
             builder.append(
                 root,

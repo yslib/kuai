@@ -8,7 +8,7 @@ use driver::session::{Session, TargetArch};
 use miette::Report;
 use rustyline::error::ReadlineError;
 use rustyline::{Config, DefaultEditor, EditMode};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::net::{SocketAddr, TcpListener};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -51,14 +51,17 @@ fn compile_and_run(
     if !result.is_ok() {
         return Err(miette::miette!("Compilation failed"));
     }
+    let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
-    let value = kuai_executor::execute(&result.output.unwrap(), &mut output)
+    let mut error = std::io::stderr().lock();
+    let mut host = kuai_executor::host::Host::new(&mut input, &mut output, &mut error);
+    let value = kuai_executor::execute(&result.output.unwrap(), &mut host)
         .map_err(|error| miette::miette!("{error}"))?;
     if value != kuai_ir::Value::Unit {
-        writeln!(output, "{value}").map_err(|error| miette::miette!("Output failed: {error}"))?;
+        host.write_all(host.stdout(), format!("{value}\n").as_bytes())
+            .map_err(|error| miette::miette!("Output failed: {error}"))?;
     }
-    output
-        .flush()
+    host.flush(host.stdout())
         .map_err(|error| miette::miette!("Output failed: {error}"))?;
     Ok(())
 }
@@ -205,8 +208,7 @@ fn run_repl(
 
 fn main() -> miette::Result<()> {
     let args = Args::parse();
-    let mut c = Context::new();
-    c.inject_builtins();
+    let c = Context::new();
     let ctx = Arc::new(Mutex::new(c));
 
     // Initialize compiler and session

@@ -1,4 +1,5 @@
 //! Resolved, structured control flow with flat, body-owned expression/block tables.
+use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
 use crate::{BinaryOp, Value};
 
@@ -40,6 +41,7 @@ impl Idx for BlockId {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
+    pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub locals: IndexVec<LocalId, ()>,
     pub expressions: IndexVec<ExprId, Expression>,
     pub blocks: IndexVec<BlockId, Block>,
@@ -51,6 +53,7 @@ impl Default for Program {
         let mut blocks = IndexVec::new();
         let body = blocks.push(Block::default());
         Self {
+            functions: IndexVec::new(),
             locals: IndexVec::new(),
             expressions: IndexVec::new(),
             blocks,
@@ -66,6 +69,10 @@ pub struct Block {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expression {
+    Call {
+        function: FunctionId,
+        args: Vec<ExprId>,
+    },
     Constant(Value),
     Local(LocalId),
     Negate(ExprId),
@@ -97,7 +104,6 @@ pub enum Statement {
     Break,
     Continue,
     Return(ExprId),
-    Print(ExprId),
     Evaluate(ExprId),
 }
 
@@ -111,6 +117,15 @@ impl<'a> Builder<'a> {
     }
     pub fn local(&mut self) -> LocalId {
         self.program.locals.push(())
+    }
+    pub fn external(&mut self, declaration: ExternalFunction) -> FunctionId {
+        self.program.functions.push(declaration)
+    }
+    pub fn call(&mut self, function: FunctionId, args: &[ExprId]) -> ExprId {
+        self.program.expressions.push(Expression::Call {
+            function,
+            args: args.to_vec(),
+        })
     }
     pub fn block(&mut self) -> BlockId {
         self.program.blocks.push(Block::default())

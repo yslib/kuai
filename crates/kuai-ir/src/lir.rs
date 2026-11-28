@@ -1,5 +1,6 @@
 //! Linear instructions with stage-local registers and symbolic labels.
 use crate::Operation;
+use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
 use std::fmt;
 
@@ -35,6 +36,7 @@ impl Idx for RegisterId {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
+    pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub registers: IndexVec<RegisterId, ()>,
     pub labels: IndexVec<LabelId, ()>,
     pub instructions: Vec<Instruction>,

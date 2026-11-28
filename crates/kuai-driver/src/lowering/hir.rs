@@ -1,5 +1,6 @@
 //! Resolve script locals and retain structured control flow.
 use crate::diagnostic::{Diagnostic, Severity};
+use kuai_ir::function::FunctionId;
 use kuai_ir::{BinaryOp, Value, hir};
 use std::collections::HashMap;
 use syntax::ast;
@@ -20,16 +21,45 @@ pub fn lower(module: &ast::Module, interner: &Interner) -> Result<hir::Program> 
     if !module.top_level_attributes.is_empty() {
         return Err(lowerer.error("attributes are not supported yet"));
     }
-    lowerer.statements(&module.stmts, body)?;
+    for stmt in &module.stmts {
+        if let ast::StmtImpl::Function(function) = &stmt.stmt {
+            let declaration = crate::attr::external::lower(function, &stmt.attributes, interner)?;
+            let arity = declaration.parameters.len();
+            let id = lowerer.builder.external(declaration);
+            let name = &function.proto.name;
+            if lowerer.scopes[0]
+                .insert(name.id, Binding::Function { id, arity })
+                .is_some()
+            {
+                return Err(Diagnostic::error(
+                    Severity::Error,
+                    name.span.clone(),
+                    "duplicate function declaration".into(),
+                ));
+            }
+        }
+    }
+    for stmt in &module.stmts {
+        if !matches!(stmt.stmt, ast::StmtImpl::Function(_)) {
+            let statement = lowerer.statement(stmt)?;
+            lowerer.builder.append(body, statement);
+        }
+    }
     Ok(program)
 }
 
 struct Lowerer<'a, 'ir> {
     builder: hir::Builder<'ir>,
     interner: &'a Interner,
-    scopes: Vec<HashMap<NameId, hir::LocalId>>,
+    scopes: Vec<HashMap<NameId, Binding>>,
     loop_depth: usize,
     span: ast::Span,
+}
+
+#[derive(Clone, Copy)]
+enum Binding {
+    Local(hir::LocalId),
+    Function { id: FunctionId, arity: usize },
 }
 
 impl Lowerer<'_, '_> {
@@ -37,7 +67,7 @@ impl Lowerer<'_, '_> {
         Diagnostic::error(Severity::Error, self.span.clone(), message.into())
     }
 
-    fn lookup(&self, name: NameId) -> Option<hir::LocalId> {
+    fn lookup(&self, name: NameId) -> Option<Binding> {
         self.scopes
             .iter()
             .rev()
@@ -45,13 +75,19 @@ impl Lowerer<'_, '_> {
     }
 
     fn resolve(&self, name: &ast::Ident) -> Result<hir::LocalId> {
-        self.lookup(name.id).ok_or_else(|| {
+        let binding = self.lookup(name.id).ok_or_else(|| {
             Diagnostic::error(
                 Severity::Error,
                 name.span.clone(),
                 format!("undefined variable '{}'", self.interner.resolve(&name.id)),
             )
-        })
+        })?;
+        match binding {
+            Binding::Local(local) => Ok(local),
+            Binding::Function { .. } => {
+                Err(self.error("a function can only be used as a call target"))
+            }
+        }
     }
 
     fn declare(&mut self, name: &ast::Ident) -> Result<hir::LocalId> {
@@ -64,7 +100,7 @@ impl Lowerer<'_, '_> {
             ));
         }
         let local = self.builder.local();
-        scope.insert(name.id, local);
+        scope.insert(name.id, Binding::Local(local));
         Ok(local)
     }
 
@@ -174,24 +210,11 @@ impl Lowerer<'_, '_> {
             S::Break(_) => H::Break,
             S::Continue(_) => H::Continue,
             S::Return(expr) => H::Return(self.expression(expr)?),
-            S::Expr(ast::Expr::Call {
-                func,
-                generics,
-                args,
-            }) if matches!(func.as_ref(), ast::Expr::Variable(name)
-                    if self.interner.resolve(&name.id) == "print" && self.lookup(name.id).is_none()) =>
-            {
-                if !generics.is_empty() {
-                    return Err(self.error("print does not accept type arguments"));
-                }
-                let [ast::Argument::Positional(expr)] = args.as_slice() else {
-                    return Err(self.error("print expects one positional argument"));
-                };
-                H::Print(self.expression(expr)?)
-            }
             S::Expr(expr) => H::Evaluate(self.expression(expr)?),
             S::DimDecl(_) => return Err(self.error("dim declarations are not supported yet")),
-            S::Function(_) => return Err(self.error("function declarations are not supported yet")),
+            S::Function(_) => {
+                return Err(self.error("function declarations are only supported at top level"));
+            }
             S::Struct(_) => return Err(self.error("struct declarations are not supported yet")),
             S::Import(_) => return Err(self.error("imports are not supported yet")),
             S::Error { .. } => return Err(self.error("cannot lower an invalid statement")),
@@ -200,6 +223,44 @@ impl Lowerer<'_, '_> {
 
     fn expression(&mut self, expr: &ast::Expr) -> Result<hir::ExprId> {
         Ok(match expr {
+            ast::Expr::Call {
+                func,
+                generics,
+                args,
+            } => {
+                if !generics.is_empty() {
+                    return Err(self.error("external calls do not support type arguments"));
+                }
+                let ast::Expr::Variable(name) = func.as_ref() else {
+                    return Err(self.error("call target must be a declared function name"));
+                };
+                let (function, arity) = match self.lookup(name.id) {
+                    Some(Binding::Function { id, arity }) => (id, arity),
+                    Some(Binding::Local(_)) => {
+                        return Err(self.error("call target is a local value, not a function"));
+                    }
+                    None => {
+                        return Err(Diagnostic::error(
+                            Severity::Error,
+                            name.span.clone(),
+                            format!("undefined function '{}'", self.interner.resolve(&name.id)),
+                        ));
+                    }
+                };
+                if args.len() != arity {
+                    return Err(
+                        self.error(format!("function expects {arity} positional arguments"))
+                    );
+                }
+                let args = args
+                    .iter()
+                    .map(|argument| match argument {
+                        ast::Argument::Positional(expr) => self.expression(expr),
+                        _ => Err(self.error("external calls require positional arguments")),
+                    })
+                    .collect::<Result<Vec<_>>>()?;
+                self.builder.call(function, &args)
+            }
             ast::Expr::Literal(literal) => {
                 let value = match literal {
                     ast::Literal::Int(value) => Value::Int(*value),

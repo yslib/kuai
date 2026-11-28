@@ -3,7 +3,10 @@ use kuai_ir::{lir, mir};
 use std::collections::HashMap;
 
 pub fn lower(source: &mir::Program) -> lir::Program {
-    let mut program = lir::Program::default();
+    let mut program = lir::Program {
+        functions: source.functions.clone(),
+        ..Default::default()
+    };
     let mut builder = lir::Builder::new(&mut program);
     let registers: HashMap<_, _> = source
         .registers
@@ -65,7 +68,15 @@ mod tests {
         source.entry = entry;
         let program = crate::lowering::opcode::lower(&lower(&source)).unwrap();
         assert_eq!(
-            kuai_executor::execute(&program, &mut Vec::new()).unwrap(),
+            kuai_executor::execute(
+                &program,
+                &mut kuai_executor::host::Host::new(
+                    &mut std::io::empty(),
+                    &mut Vec::new(),
+                    &mut std::io::sink()
+                )
+            )
+            .unwrap(),
             Value::Int(7)
         );
     }

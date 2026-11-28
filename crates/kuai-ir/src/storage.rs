@@ -68,6 +68,10 @@ impl<I: Idx, T> IndexVec<I, T> {
         self.records.get(id.index())
     }
 
+    pub fn get_mut(&mut self, id: I) -> Option<&mut T> {
+        self.records.get_mut(id.index())
+    }
+
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &T> {
         self.records.iter()
     }

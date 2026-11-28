@@ -24,7 +24,10 @@ pub fn lower(source: &lir::Program) -> Result<opcode::Program, String> {
     if pc == 0 {
         return Err("program has no instructions".into());
     }
-    let mut program = opcode::Program::default();
+    let mut program = opcode::Program {
+        functions: source.functions.clone(),
+        ..Default::default()
+    };
     let mut builder = opcode::Builder::new(&mut program);
     let registers: HashMap<_, _> = source
         .registers

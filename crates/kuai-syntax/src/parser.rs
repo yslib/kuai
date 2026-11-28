@@ -836,7 +836,7 @@ impl<'source> Parser<'source> {
     //FuncDecl= { Attribute }, "func", Identifier,["<", GenericParamList, ">"],
     //            "(", [ ParamList ], ")",
     //           [ "->", TypeExpr ],
-    //          Block ;
+    //          (Block | ";") ;
     //ParamList  = Param, { ",", Param } ;
     //Param      = Identifier, ":", TypeExpr ;
 
@@ -845,13 +845,15 @@ impl<'source> Parser<'source> {
             self.synchronize();
         }
         let proto = self.parse_func_proto();
-        let body = self.parse_block();
+        let body = if self.check(Token::SemiColon) {
+            self.advance();
+            None
+        } else {
+            Some(self.parse_block())
+        };
         Stmt {
             attributes,
-            stmt: StmtImpl::Function(FuncDecl {
-                proto,
-                body: Some(body),
-            }),
+            stmt: StmtImpl::Function(FuncDecl { proto, body }),
         }
     }
 

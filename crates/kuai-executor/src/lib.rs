@@ -1,7 +1,11 @@
 //! Execution of scalar Kuai bytecode.
 
+pub mod host;
+mod native;
+
+use host::Host;
+use kuai_ir::storage::Idx;
 use std::fmt;
-use std::io::Write;
 
 use kuai_ir::opcode::{Instruction, Program, Register};
 use kuai_ir::{BinaryOp, Operation, Value};
@@ -20,8 +24,15 @@ impl fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {}
 
-/// Execute from instruction zero with fresh, initially uninitialized registers.
-pub fn execute(program: &Program, output: &mut impl Write) -> Result<Value, RuntimeError> {
+/// Bind externals, then execute with fresh, initially uninitialized registers.
+/// Binding failures are reported at pc zero, before any instruction executes.
+pub fn execute(program: &Program, host: &mut Host<'_>) -> Result<Value, RuntimeError> {
+    let functions = program
+        .functions
+        .iter()
+        .map(native::bind)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|cause| error(0, cause))?;
     let mut registers = vec![None; program.register_count];
     let mut pc = 0;
     loop {
@@ -31,7 +42,7 @@ pub fn execute(program: &Program, output: &mut impl Write) -> Result<Value, Runt
             .ok_or_else(|| error(pc, "instruction pointer is outside the program"))?;
         match instruction {
             Instruction::Operation(operation) => {
-                execute_operation(operation, &mut registers, pc, output)?;
+                execute_operation(operation, &mut registers, pc, host, &functions)?;
                 pc += 1;
             }
             Instruction::Jump(target) => {
@@ -64,7 +75,8 @@ fn execute_operation(
     operation: &Operation<Register>,
     registers: &mut [Option<Value>],
     pc: usize,
-    output: &mut impl Write,
+    host: &mut Host<'_>,
+    functions: &[native::BoundFunction<'_>],
 ) -> Result<(), RuntimeError> {
     match operation {
         Operation::Constant { dst, value } => write(registers, *dst, value.clone(), pc),
@@ -95,10 +107,25 @@ fn execute_operation(
             };
             write(registers, *dst, value, pc)
         }
-        Operation::Print { src } => {
-            let value = read(registers, *src, pc)?;
-            writeln!(output, "{value}")
-                .map_err(|cause| error(pc, format!("output failed: {cause}")))
+        Operation::Call {
+            dst,
+            function,
+            args,
+        } => {
+            if *dst >= registers.len() {
+                return Err(error(pc, "call destination register is out of bounds"));
+            }
+            let function = functions
+                .get(function.index())
+                .ok_or_else(|| error(pc, "call function is out of bounds"))?;
+            let args = args
+                .iter()
+                .map(|arg| read(registers, *arg, pc).cloned())
+                .collect::<Result<Vec<_>, _>>()?;
+            let result = function
+                .call(host, &args)
+                .map_err(|cause| error(pc, cause))?;
+            write(registers, *dst, result, pc)
         }
         Operation::CheckRange { start, end, step } => {
             let start = read(registers, *start, pc)?;

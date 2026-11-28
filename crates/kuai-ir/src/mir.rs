@@ -1,4 +1,5 @@
 //! Mutable registers and a control-flow graph owned by one program.
+use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
 use crate::{BinaryOp, Operation, Value};
 
@@ -28,6 +29,7 @@ impl Idx for RegisterId {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
+    pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub registers: IndexVec<RegisterId, ()>,
     pub blocks: IndexVec<BlockId, Block>,
     pub entry: BlockId,
@@ -38,6 +40,7 @@ impl Default for Program {
         let mut blocks = IndexVec::new();
         let entry = blocks.push(Block::default());
         Self {
+            functions: IndexVec::new(),
             registers: IndexVec::new(),
             blocks,
             entry,
@@ -123,8 +126,14 @@ impl<'a> Builder<'a> {
         self.emit(Operation::Negate { dst, src });
         dst
     }
-    pub fn print(&mut self, src: RegisterId) {
-        self.emit(Operation::Print { src });
+    pub fn call(&mut self, function: FunctionId, args: &[RegisterId]) -> RegisterId {
+        let dst = self.register();
+        self.emit(Operation::Call {
+            dst,
+            function,
+            args: args.to_vec(),
+        });
+        dst
     }
     pub fn check_range(&mut self, start: RegisterId, end: RegisterId, step: RegisterId) {
         self.emit(Operation::CheckRange { start, end, step });

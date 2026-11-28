@@ -3,6 +3,33 @@ use syntax::parser::Parser;
 use syntax::pretty::print_ast;
 
 #[test]
+fn function_declarations_need_no_body_or_attribute() {
+    use syntax::ast::StmtImpl;
+    let mut interner = Interner::new();
+    let parsed = Parser::new(
+        "func plain(x: i64); @extern(\"sys_print\") func print(value: Any); func defined() {} print(1);",
+        &mut interner,
+    ).parse();
+    assert!(parsed.is_ok(), "{:?}", parsed.diagnostics);
+    let module = parsed.output.unwrap();
+    assert_eq!(module.stmts.len(), 4);
+    for stmt in &module.stmts[..2] {
+        assert!(matches!(&stmt.stmt, StmtImpl::Function(function) if function.body.is_none()));
+    }
+    assert!(
+        matches!(&module.stmts[2].stmt, StmtImpl::Function(function) if function.body.is_some())
+    );
+    assert_eq!(module.stmts[1].attributes[0].name, "extern");
+}
+
+#[test]
+fn function_declaration_requires_a_terminator() {
+    let mut interner = Interner::new();
+    let parsed = Parser::new("func unfinished(x: i64)", &mut interner).parse();
+    assert!(parsed.has_errors());
+}
+
+#[test]
 fn test_parser() {
     insta::glob!("**/*.ku", |path| {
         eprintln!("Testing: {:?}", path);
