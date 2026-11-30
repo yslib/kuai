@@ -1,0 +1,6 @@
+let x = 10;
+if true {
+    let x = x + 1;
+    x;
+}
+x;

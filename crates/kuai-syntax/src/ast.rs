@@ -39,6 +39,7 @@ pub enum Argument {
 pub struct Attribute {
     pub name: String,
     pub args: Vec<Argument>,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -80,6 +81,7 @@ pub struct VarDecl {
 pub struct Stmt {
     pub attributes: Vec<Attribute>,
     pub stmt: StmtImpl,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -1,0 +1,8 @@
+---
+source: crates/kuai-driver/tests/hir_test.rs
+expression: output
+input_file: crates/kuai-driver/tests/cases/unsupported/out_of_scope.ku
+---
+[Error] 5..9: a function declaration requires exactly one @extern attribute
+[Error] 12..31: an external function must have no body; end its declaration with ';'
+[Error] 40..41: undefined variable 'x'

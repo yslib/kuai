@@ -1,0 +1,13 @@
+---
+source: crates/kuai-driver/tests/hir_test.rs
+expression: output
+input_file: crates/kuai-driver/tests/cases/unsupported/multiple_functions.ku
+---
+[Error] 5..8: a function declaration requires exactly one @extern attribute
+[Error] 25..52: an external function must have no body; end its declaration with ';'
+[Error] 9..15: unsupported external parameter type
+[Error] 17..23: unsupported external parameter type
+[Error] 59..67: a function declaration requires exactly one @extern attribute
+[Error] 84..111: an external function must have no body; end its declaration with ';'
+[Error] 68..74: unsupported external parameter type
+[Error] 76..82: unsupported external parameter type
