@@ -1,14 +1,13 @@
-//! Resolve script locals and retain structured control flow.
-use crate::diagnostic::{Diagnostic, Severity};
+//! Resolve script locals, collect semantic diagnostics, and build structured HIR.
+use crate::diagnostic::{CompileResult, Diagnostic, Severity};
 use kuai_ir::function::FunctionId;
 use kuai_ir::{BinaryOp, Value, hir};
 use std::collections::HashMap;
 use syntax::ast;
 use syntax::name::{Interner, NameId};
 
-type Result<T> = std::result::Result<T, Diagnostic>;
-
-pub fn lower(module: &ast::Module, interner: &Interner) -> Result<hir::Program> {
+/// Semantic errors are collected in one pass; erroneous HIR never leaves this stage.
+pub fn lower(module: &ast::Module, interner: &Interner) -> CompileResult<hir::Program> {
     let mut program = hir::Program::default();
     let body = program.body;
     let mut lowerer = Lowerer {
@@ -16,36 +15,38 @@ pub fn lower(module: &ast::Module, interner: &Interner) -> Result<hir::Program> 
         interner,
         scopes: vec![HashMap::new()],
         loop_depth: 0,
-        span: module.span.clone(),
+        diagnostics: Vec::new(),
     };
-    if !module.top_level_attributes.is_empty() {
-        return Err(lowerer.error("attributes are not supported yet"));
+    for attribute in &module.top_level_attributes {
+        lowerer.error(&attribute.span, "attributes are not supported yet");
     }
+    // Externals are visible throughout the script, including before their declaration.
     for stmt in &module.stmts {
         if let ast::StmtImpl::Function(function) = &stmt.stmt {
-            let declaration = crate::attr::external::lower(function, &stmt.attributes, interner)?;
-            let arity = declaration.parameters.len();
-            let id = lowerer.builder.external(declaration);
-            let name = &function.proto.name;
-            if lowerer.scopes[0]
-                .insert(name.id, Binding::Function { id, arity })
-                .is_some()
-            {
-                return Err(Diagnostic::error(
-                    Severity::Error,
-                    name.span.clone(),
-                    "duplicate function declaration".into(),
-                ));
-            }
+            let declaration = crate::attr::external::lower(function, &stmt.attributes, interner);
+            lowerer.diagnostics.extend(declaration.diagnostics);
+            let kind = match declaration.output {
+                Some(declaration) => {
+                    let arity = declaration.parameters.len();
+                    let id = lowerer.builder.external(declaration);
+                    BindingKind::Function { id, arity }
+                }
+                None => BindingKind::Invalid,
+            };
+            lowerer.declare(&function.proto.name, kind);
         }
     }
     for stmt in &module.stmts {
         if !matches!(stmt.stmt, ast::StmtImpl::Function(_)) {
-            let statement = lowerer.statement(stmt)?;
-            lowerer.builder.append(body, statement);
+            lowerer.append(stmt, body);
         }
     }
-    Ok(program)
+    let diagnostics = lowerer.diagnostics;
+    if diagnostics.is_empty() {
+        CompileResult::ok(program)
+    } else {
+        CompileResult::err(diagnostics)
+    }
 }
 
 struct Lowerer<'a, 'ir> {
@@ -53,123 +54,169 @@ struct Lowerer<'a, 'ir> {
     interner: &'a Interner,
     scopes: Vec<HashMap<NameId, Binding>>,
     loop_depth: usize,
+    diagnostics: Vec<Diagnostic>,
+}
+
+struct Binding {
+    kind: BindingKind,
     span: ast::Span,
 }
 
 #[derive(Clone, Copy)]
-enum Binding {
+enum BindingKind {
     Local(hir::LocalId),
     Function { id: FunctionId, arity: usize },
+    // The declaration was diagnosed already; uses should not report it as undefined.
+    Invalid,
 }
 
 impl Lowerer<'_, '_> {
-    fn error(&self, message: impl Into<String>) -> Diagnostic {
-        Diagnostic::error(Severity::Error, self.span.clone(), message.into())
+    fn error(&mut self, span: &ast::Span, message: impl Into<String>) {
+        self.diagnostics.push(Diagnostic::error(
+            Severity::Error,
+            span.clone(),
+            message.into(),
+        ));
     }
 
-    fn lookup(&self, name: NameId) -> Option<Binding> {
+    fn lookup(&self, name: NameId) -> Option<BindingKind> {
         self.scopes
             .iter()
             .rev()
-            .find_map(|scope| scope.get(&name).copied())
+            .find_map(|scope| scope.get(&name).map(|binding| binding.kind))
     }
 
-    fn resolve(&self, name: &ast::Ident) -> Result<hir::LocalId> {
-        let binding = self.lookup(name.id).ok_or_else(|| {
-            Diagnostic::error(
-                Severity::Error,
-                name.span.clone(),
-                format!("undefined variable '{}'", self.interner.resolve(&name.id)),
-            )
-        })?;
-        match binding {
-            Binding::Local(local) => Ok(local),
-            Binding::Function { .. } => {
-                Err(self.error("a function can only be used as a call target"))
+    fn resolve(&mut self, name: &ast::Ident) -> Option<hir::LocalId> {
+        match self.lookup(name.id) {
+            Some(BindingKind::Local(local)) => Some(local),
+            Some(BindingKind::Invalid) => None,
+            Some(BindingKind::Function { .. }) => {
+                self.error(&name.span, "a function can only be used as a call target");
+                None
+            }
+            None => {
+                self.error(
+                    &name.span,
+                    format!("undefined variable '{}'", self.interner.resolve(&name.id)),
+                );
+                None
             }
         }
     }
 
-    fn declare(&mut self, name: &ast::Ident) -> Result<hir::LocalId> {
+    fn declare(&mut self, name: &ast::Ident, kind: BindingKind) -> bool {
         let scope = self.scopes.last_mut().unwrap();
-        if scope.contains_key(&name.id) {
-            return Err(Diagnostic::error(
-                Severity::Error,
-                name.span.clone(),
-                format!("duplicate variable '{}'", self.interner.resolve(&name.id)),
-            ));
+        if let Some(previous) = scope.get(&name.id) {
+            self.diagnostics.push(
+                Diagnostic::error(
+                    Severity::Error,
+                    name.span.clone(),
+                    format!(
+                        "duplicate declaration '{}'",
+                        self.interner.resolve(&name.id)
+                    ),
+                )
+                .with_related(previous.span.clone(), "also declared here"),
+            );
+            return false;
         }
-        let local = self.builder.local();
-        scope.insert(name.id, Binding::Local(local));
-        Ok(local)
+        scope.insert(
+            name.id,
+            Binding {
+                kind,
+                span: name.span.clone(),
+            },
+        );
+        true
     }
 
-    fn statements(&mut self, stmts: &[ast::Stmt], block: hir::BlockId) -> Result<()> {
-        for stmt in stmts {
-            let statement = self.statement(stmt)?;
+    fn append(&mut self, stmt: &ast::Stmt, block: hir::BlockId) {
+        if let Some(statement) = self.statement(stmt) {
             self.builder.append(block, statement);
         }
-        Ok(())
     }
 
-    fn block(&mut self, block: &ast::Block) -> Result<hir::BlockId> {
+    fn statements(&mut self, stmts: &[ast::Stmt], block: hir::BlockId) {
+        for stmt in stmts {
+            self.append(stmt, block);
+        }
+    }
+
+    fn block(&mut self, block: &ast::Block) -> hir::BlockId {
         let id = self.builder.block();
         self.scopes.push(HashMap::new());
-        let result = self.statements(&block.stmts, id);
+        self.statements(&block.stmts, id);
         self.scopes.pop();
-        result?;
-        Ok(id)
+        id
     }
 
-    fn statement(&mut self, stmt: &ast::Stmt) -> Result<hir::Statement> {
+    fn statement(&mut self, stmt: &ast::Stmt) -> Option<hir::Statement> {
         use ast::StmtImpl as S;
         use hir::Statement as H;
-        if !stmt.attributes.is_empty() {
-            return Err(self.error("attributes are not supported yet"));
+        let errors_before = self.diagnostics.len();
+        for attribute in &stmt.attributes {
+            self.error(&attribute.span, "attributes are not supported yet");
         }
-        Ok(match &stmt.stmt {
+        let span = &stmt.span;
+        Some(match &stmt.stmt {
             S::VarDecl(decl) => {
                 if decl.ty.is_some() {
-                    return Err(self.error("type annotations are not supported yet"));
+                    self.error(span, "type annotations are not supported yet");
                 }
-                let init = decl
-                    .init
-                    .as_ref()
-                    .ok_or_else(|| self.error("a variable requires an initializer"))?;
-                let value = self.expression(init)?;
+                let value = match &decl.init {
+                    Some(init) => self.expression(init, span),
+                    None => {
+                        self.error(&decl.name.span, "a variable requires an initializer");
+                        None
+                    }
+                };
+                // Introduce the name after its initializer, even if that initializer failed.
+                let local = if value.is_some() && self.diagnostics.len() == errors_before {
+                    Some(self.builder.local())
+                } else {
+                    None
+                };
+                let kind = local.map_or(BindingKind::Invalid, BindingKind::Local);
+                if !self.declare(&decl.name, kind) {
+                    return None;
+                }
                 H::Assign {
-                    local: self.declare(&decl.name)?,
-                    value,
+                    local: local?,
+                    value: value?,
                 }
             }
-            S::Assignment {
-                target: ast::Expr::Variable(name),
-                value,
-                ..
-            } => H::Assign {
-                local: self.resolve(name)?,
-                value: self.expression(value)?,
-            },
-            S::Assignment { .. } => return Err(self.error("only local variables can be assigned")),
+            S::Assignment { target, value, .. } => {
+                let local = match target {
+                    ast::Expr::Variable(name) => self.resolve(name),
+                    _ => {
+                        self.error(span, "only local variables can be assigned");
+                        None
+                    }
+                };
+                let value = self.expression(value, span);
+                H::Assign {
+                    local: local?,
+                    value: value?,
+                }
+            }
             S::If {
                 condtion,
                 then_branch,
                 else_branch,
             } => {
-                let condition = self.expression(condtion)?;
-                let then_body = self.block(then_branch)?;
+                let condition = self.expression(condtion, span);
+                let then_body = self.block(then_branch);
                 let else_body = match else_branch {
-                    Some(ast::ElseBranch::Block(block)) => self.block(block)?,
+                    Some(ast::ElseBranch::Block(block)) => self.block(block),
                     Some(ast::ElseBranch::If(stmt)) => {
                         let block = self.builder.block();
-                        let statement = self.statement(stmt)?;
-                        self.builder.append(block, statement);
+                        self.append(stmt, block);
                         block
                     }
                     None => self.builder.block(),
                 };
                 H::If {
-                    condition,
+                    condition: condition?,
                     then_body,
                     else_body,
                 }
@@ -178,95 +225,77 @@ impl Lowerer<'_, '_> {
                 var, range, body, ..
             } => {
                 // Resolve bounds before introducing the loop variable.
-                let start = self.expression(&range.start)?;
-                let end = self.expression(&range.end)?;
+                let start = self.expression(&range.start, span);
+                let end = self.expression(&range.end, span);
                 let step = match &range.step {
-                    Some(expr) => self.expression(expr)?,
-                    None => self.builder.constant(Value::Int(1)),
+                    Some(expr) => self.expression(expr, span),
+                    None => Some(self.builder.constant(Value::Int(1))),
                 };
                 self.scopes.push(HashMap::new());
-                let local = self.declare(var)?;
+                let local = self.builder.local();
+                self.declare(var, BindingKind::Local(local));
                 self.loop_depth += 1;
                 let body_id = self.builder.block();
-                let result = self.statements(&body.stmts, body_id);
+                self.statements(&body.stmts, body_id);
                 self.loop_depth -= 1;
                 self.scopes.pop();
-                result?;
                 H::For {
                     local,
-                    start,
-                    end,
-                    step,
+                    start: start?,
+                    end: end?,
+                    step: step?,
                     body: body_id,
                 }
             }
             S::Break(span) | S::Continue(span) if self.loop_depth == 0 => {
-                return Err(Diagnostic::error(
-                    Severity::Error,
-                    span.clone(),
-                    "loop control is only valid inside a loop".into(),
-                ));
+                self.error(span, "loop control is only valid inside a loop");
+                return None;
             }
             S::Break(_) => H::Break,
             S::Continue(_) => H::Continue,
-            S::Return(expr) => H::Return(self.expression(expr)?),
-            S::Expr(expr) => H::Evaluate(self.expression(expr)?),
-            S::DimDecl(_) => return Err(self.error("dim declarations are not supported yet")),
-            S::Function(_) => {
-                return Err(self.error("function declarations are only supported at top level"));
+            S::Return(expr) => H::Return(self.expression(expr, span)?),
+            S::Expr(expr) => H::Evaluate(self.expression(expr, span)?),
+            S::DimDecl(_) => {
+                self.error(span, "dim declarations are not supported yet");
+                return None;
             }
-            S::Struct(_) => return Err(self.error("struct declarations are not supported yet")),
-            S::Import(_) => return Err(self.error("imports are not supported yet")),
-            S::Error { .. } => return Err(self.error("cannot lower an invalid statement")),
+            S::Function(_) => {
+                self.error(
+                    span,
+                    "function declarations are only supported at top level",
+                );
+                return None;
+            }
+            S::Struct(_) => {
+                self.error(span, "struct declarations are not supported yet");
+                return None;
+            }
+            S::Import(_) => {
+                self.error(span, "imports are not supported yet");
+                return None;
+            }
+            S::Error { .. } => {
+                self.error(span, "cannot lower an invalid statement");
+                return None;
+            }
         })
     }
 
-    fn expression(&mut self, expr: &ast::Expr) -> Result<hir::ExprId> {
-        Ok(match expr {
+    fn expression(&mut self, expr: &ast::Expr, span: &ast::Span) -> Option<hir::ExprId> {
+        Some(match expr {
             ast::Expr::Call {
                 func,
                 generics,
                 args,
             } => {
-                if !generics.is_empty() {
-                    return Err(self.error("external calls do not support type arguments"));
-                }
-                let ast::Expr::Variable(name) = func.as_ref() else {
-                    return Err(self.error("call target must be a declared function name"));
-                };
-                let (function, arity) = match self.lookup(name.id) {
-                    Some(Binding::Function { id, arity }) => (id, arity),
-                    Some(Binding::Local(_)) => {
-                        return Err(self.error("call target is a local value, not a function"));
-                    }
-                    None => {
-                        return Err(Diagnostic::error(
-                            Severity::Error,
-                            name.span.clone(),
-                            format!("undefined function '{}'", self.interner.resolve(&name.id)),
-                        ));
-                    }
-                };
-                if args.len() != arity {
-                    return Err(
-                        self.error(format!("function expects {arity} positional arguments"))
-                    );
-                }
-                let args = args
-                    .iter()
-                    .map(|argument| match argument {
-                        ast::Argument::Positional(expr) => self.expression(expr),
-                        _ => Err(self.error("external calls require positional arguments")),
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                self.builder.call(function, &args)
+                return self.call(func, generics, args, span);
             }
             ast::Expr::Literal(literal) => {
                 let value = match literal {
                     ast::Literal::Int(value) => Value::Int(*value),
                     ast::Literal::Float(value) => Value::Float(*value),
                     ast::Literal::Bool(value) => Value::Bool(*value),
-                    ast::Literal::String(value) => Value::String(self.string(value)?),
+                    ast::Literal::String(value) => Value::String(self.string(value, span)?),
                 };
                 self.builder.constant(value)
             }
@@ -275,7 +304,7 @@ impl Lowerer<'_, '_> {
                 self.builder.read_local(local)
             }
             ast::Expr::Negate(value) => {
-                let value = self.expression(value)?;
+                let value = self.expression(value, span)?;
                 self.builder.negate(value)
             }
             ast::Expr::Binary { left, op, right } => {
@@ -291,19 +320,88 @@ impl Lowerer<'_, '_> {
                     ast::BinaryOp::Greater => BinaryOp::Greater,
                     ast::BinaryOp::GreaterEqual => BinaryOp::GreaterEqual,
                 };
-                let left = self.expression(left)?;
-                let right = self.expression(right)?;
-                self.builder.binary(op, left, right)
+                let left = self.expression(left, span);
+                let right = self.expression(right, span);
+                self.builder.binary(op, left?, right?)
             }
-            _ => return Err(self.error("this expression is not supported yet")),
+            _ => {
+                self.error(span, "this expression is not supported yet");
+                return None;
+            }
         })
     }
 
-    fn string(&self, raw: &str) -> Result<String> {
-        let raw = raw
-            .strip_prefix('"')
-            .and_then(|s| s.strip_suffix('"'))
-            .ok_or_else(|| self.error("invalid string literal"))?;
+    fn call(
+        &mut self,
+        target: &ast::Expr,
+        generics: &[ast::TypeExpr],
+        arguments: &[ast::Argument],
+        span: &ast::Span,
+    ) -> Option<hir::ExprId> {
+        let errors_before = self.diagnostics.len();
+        if !generics.is_empty() {
+            self.error(span, "external calls do not support type arguments");
+        }
+        let function = match target {
+            ast::Expr::Variable(name) => match self.lookup(name.id) {
+                Some(BindingKind::Function { id, arity }) => {
+                    if arguments.len() != arity {
+                        self.error(
+                            &name.span,
+                            format!("function expects {arity} positional arguments"),
+                        );
+                    }
+                    Some(id)
+                }
+                Some(BindingKind::Local(_)) => {
+                    self.error(&name.span, "call target is a local value, not a function");
+                    None
+                }
+                Some(BindingKind::Invalid) => None,
+                None => {
+                    self.error(
+                        &name.span,
+                        format!("undefined function '{}'", self.interner.resolve(&name.id)),
+                    );
+                    None
+                }
+            },
+            _ => {
+                self.error(span, "call target must be a declared function name");
+                None
+            }
+        };
+        // Collect first so an invalid argument does not skip the remaining arguments.
+        let args: Vec<_> = arguments
+            .iter()
+            .map(|argument| match argument {
+                ast::Argument::Positional(expr) => self.expression(expr, span),
+                ast::Argument::Named { name, value } => {
+                    self.error(&name.span, "external calls require positional arguments");
+                    self.expression(value, span);
+                    None
+                }
+                ast::Argument::Attribute(attribute) => {
+                    self.error(
+                        &attribute.span,
+                        "external calls require positional arguments",
+                    );
+                    None
+                }
+            })
+            .collect();
+        let args: Option<Vec<_>> = args.into_iter().collect();
+        if self.diagnostics.len() != errors_before {
+            return None;
+        }
+        Some(self.builder.call(function?, &args?))
+    }
+
+    fn string(&mut self, raw: &str, span: &ast::Span) -> Option<String> {
+        let Some(raw) = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+            self.error(span, "invalid string literal");
+            return None;
+        };
         let mut chars = raw.chars();
         let mut result = String::new();
         while let Some(ch) = chars.next() {
@@ -315,12 +413,15 @@ impl Lowerer<'_, '_> {
                     Some('0') => '\0',
                     Some('"') => '"',
                     Some('\\') => '\\',
-                    _ => return Err(self.error("unsupported string escape")),
+                    _ => {
+                        self.error(span, "unsupported string escape");
+                        return None;
+                    }
                 }
             } else {
                 ch
             });
         }
-        Ok(result)
+        Some(result)
     }
 }

@@ -1,0 +1,11 @@
+---
+source: crates/kuai-driver/tests/hir_test.rs
+expression: output
+input_file: crates/kuai-driver/tests/cases/unsupported/param_redefinition.ku
+---
+[Error] 5..9: a function declaration requires exactly one @extern attribute
+[Error] 26..28: an external function must have no body; end its declaration with ';'
+[Error] 10..16: unsupported external parameter type
+[Error] 18..19: duplicate external parameter name
+  10..11: first declared here
+[Error] 18..24: unsupported external parameter type

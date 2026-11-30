@@ -229,9 +229,9 @@ dependencies = [
 name = "driver"
 version = "0.1.0"
 dependencies = [
+ "insta",
  "kuai-executor",
  "kuai-ir",
- "sema",
  "syntax",
 ]
 
@@ -388,7 +388,6 @@ dependencies = [
  "miette",
  "rustyline",
  "rustyline-derive",
- "sema",
  "syntax",
  "thiserror",
 ]
@@ -698,14 +697,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "sema"
-version = "0.1.0"
-dependencies = [
- "insta",
- "syntax",
 ]
 
 [[package]]

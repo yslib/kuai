@@ -35,12 +35,10 @@ impl Compiler {
         let Some(ast) = parsed.output else {
             return CompileResult::err(diagnostics);
         };
-        let hir = match lowering::hir::lower(&ast, &context.interner) {
-            Ok(hir) => hir,
-            Err(error) => {
-                diagnostics.push(error);
-                return CompileResult::err(diagnostics);
-            }
+        let lowered = lowering::hir::lower(&ast, &context.interner);
+        diagnostics.extend(lowered.diagnostics);
+        let Some(hir) = lowered.output else {
+            return CompileResult::err(diagnostics);
         };
         let mir = lowering::mir::lower(&hir);
         let lir = lowering::lir::lower(&mir);

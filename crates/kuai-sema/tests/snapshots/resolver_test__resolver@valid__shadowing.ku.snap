@@ -1,6 +1,0 @@
----
-source: crates/kuai-sema/tests/resolver_test.rs
-expression: "\"No errors\""
-input_file: crates/kuai-sema/tests/cases/valid/shadowing.ku
----
-No errors

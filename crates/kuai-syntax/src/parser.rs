@@ -30,6 +30,7 @@ pub struct Parser<'source> {
     interner: &'source mut Interner,
     current_token: Option<Token>,
     current_slice: &'source str,
+    previous_end: usize,
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -40,6 +41,7 @@ impl<'source> Parser<'source> {
             interner,
             current_token: None,
             current_slice: "",
+            previous_end: 0,
             diagnostics: Vec::new(),
         };
         parser.advance();
@@ -53,6 +55,9 @@ impl<'source> Parser<'source> {
     }
 
     fn advance(&mut self) {
+        if self.current_token.is_some() {
+            self.previous_end = self.lexer.span().end;
+        }
         loop {
             let token = self.lexer.next();
             self.current_slice = self.lexer.slice();
@@ -169,7 +174,7 @@ impl<'source> Parser<'source> {
             name,
             ty,
             default_value: None,
-            span: start..self.lexer.span().end,
+            span: start..self.previous_end,
         })
     }
 
@@ -250,26 +255,26 @@ impl<'source> Parser<'source> {
     }
 
     fn parse_attribute(&mut self) -> Attribute {
+        let start = self.lexer.span().start;
         if !self.check(Token::Attribute) {
             self.report_error("Expected attribute");
             return Attribute {
                 name: ERROR_IDENT_NAME.to_string(),
                 args: Vec::new(),
+                span: self.lexer.span(),
             };
         }
-        // "@attr" or "@attr(args...)"
-        // consume '@'
         let name = self.current_slice[1..].to_string();
         self.advance();
-        // Parse arguments (args...).
-        if self.check(Token::LParen) {
-            let args = self.parse_argument_list();
-            Attribute { name, args }
+        let args = if self.check(Token::LParen) {
+            self.parse_argument_list()
         } else {
-            Attribute {
-                name,
-                args: Vec::new(),
-            }
+            Vec::new()
+        };
+        Attribute {
+            name,
+            args,
+            span: start..self.previous_end,
         }
     }
 
@@ -344,15 +349,20 @@ impl<'source> Parser<'source> {
     }
 
     fn parse_stmt(&mut self) -> Stmt {
+        let start = self.lexer.span().start;
         self.parse_with_attributes(|p, attrs| {
             match p.current_token {
                 Some(Token::KwFunc) => p.parse_func(attrs),
                 Some(Token::KwStruct) => p.parse_struct(attrs),
                 Some(Token::KwImport) => p.parse_import(),
-                Some(Token::KwDim) => Stmt {
-                    attributes: attrs,
-                    stmt: StmtImpl::DimDecl(p.parse_dim()),
-                },
+                Some(Token::KwDim) => {
+                    let stmt = StmtImpl::DimDecl(p.parse_dim());
+                    Stmt {
+                        attributes: attrs,
+                        stmt,
+                        span: start..p.previous_end,
+                    }
+                }
                 Some(Token::KwLet) => {
                     // 'let' var_name [: TypeExpr ] [= Expr ];
                     p.advance();
@@ -372,6 +382,7 @@ impl<'source> Parser<'source> {
                     if !p.expect(Token::SemiColon, "Expected ';' at end of let statement") {
                         p.synchronize();
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Error {
                                 span: p.lexer.span(),
@@ -379,6 +390,7 @@ impl<'source> Parser<'source> {
                         }
                     } else {
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::VarDecl(VarDecl {
                                 name,
@@ -396,6 +408,7 @@ impl<'source> Parser<'source> {
                     if !p.expect(Token::SemiColon, "Expected ';' at end of break statement") {
                         p.synchronize();
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Error {
                                 span: p.lexer.span(),
@@ -403,6 +416,7 @@ impl<'source> Parser<'source> {
                         }
                     } else {
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt,
                         }
@@ -418,6 +432,7 @@ impl<'source> Parser<'source> {
                     ) {
                         p.synchronize();
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Error {
                                 span: p.lexer.span(),
@@ -425,6 +440,7 @@ impl<'source> Parser<'source> {
                         }
                     } else {
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt,
                         }
@@ -438,6 +454,7 @@ impl<'source> Parser<'source> {
                     if !p.expect(Token::SemiColon, "Expected ';' at end of return statement") {
                         p.synchronize();
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Error {
                                 span: p.lexer.span(),
@@ -445,6 +462,7 @@ impl<'source> Parser<'source> {
                         }
                     } else {
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Return(expr),
                         }
@@ -469,6 +487,7 @@ impl<'source> Parser<'source> {
                     ) {
                         p.synchronize();
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: StmtImpl::Error {
                                 span: p.lexer.span(),
@@ -476,6 +495,7 @@ impl<'source> Parser<'source> {
                         }
                     } else {
                         Stmt {
+                            span: start..p.previous_end,
                             attributes: attrs,
                             stmt: stmt_impl,
                         }
@@ -527,8 +547,10 @@ impl<'source> Parser<'source> {
     }
 
     fn parse_import(&mut self) -> Stmt {
+        let start = self.lexer.span().start;
         if !self.expect(Token::KwImport, "Expected import") {
             return Stmt {
+                span: start..self.previous_end,
                 attributes: vec![],
                 stmt: StmtImpl::Error {
                     span: self.lexer.span(),
@@ -540,6 +562,7 @@ impl<'source> Parser<'source> {
         if !self.expect(Token::SemiColon, "Expected ';' at end of import statement") {
             self.synchronize();
             Stmt {
+                span: start..self.previous_end,
                 attributes: vec![],
                 stmt: StmtImpl::Error {
                     span: self.lexer.span(),
@@ -547,6 +570,7 @@ impl<'source> Parser<'source> {
             }
         } else {
             Stmt {
+                span: start..self.previous_end,
                 attributes: vec![],
                 stmt,
             }
@@ -714,6 +738,9 @@ impl<'source> Parser<'source> {
 
     // 'for', var, 'in', ident .. ident [step expr] { ... }
     fn parse_for(&mut self, attributes: Vec<Attribute>) -> Stmt {
+        let start = attributes
+            .first()
+            .map_or(self.lexer.span().start, |attribute| attribute.span.start);
         if !self.expect(Token::KwFor, "Expected 'for'") {
             self.synchronize();
         }
@@ -736,6 +763,7 @@ impl<'source> Parser<'source> {
         };
         let body = self.parse_block();
         Stmt {
+            span: start..self.previous_end,
             attributes,
             stmt: StmtImpl::For {
                 var,
@@ -753,6 +781,9 @@ impl<'source> Parser<'source> {
 
     // 'if' condition block [ 'else' ( if | block ) ]
     fn parse_if(&mut self, attributes: Vec<Attribute>) -> Stmt {
+        let start = attributes
+            .first()
+            .map_or(self.lexer.span().start, |attribute| attribute.span.start);
         if !self.expect(Token::KwIf, "Expected 'if'") {
             self.synchronize();
         }
@@ -771,6 +802,7 @@ impl<'source> Parser<'source> {
             None
         };
         Stmt {
+            span: start..self.previous_end,
             attributes,
             stmt: StmtImpl::If {
                 condtion: condition,
@@ -787,7 +819,8 @@ impl<'source> Parser<'source> {
             self.synchronize();
             return Block {
                 stmts,
-                span: start..self.lexer.span().end,
+                // Recovery may stop at the next declaration without consuming a token.
+                span: start..self.previous_end.max(start),
             };
         }
         while !self.check(Token::RBrace) && self.current_token.is_some() {
@@ -801,12 +834,13 @@ impl<'source> Parser<'source> {
         self.expect(Token::RBrace, "Expected '}' at end of block");
         Block {
             stmts,
-            span: start..self.lexer.span().end,
+            span: start..self.previous_end,
         }
     }
 
     // func name[<generic_list>](params) [-> ReturnType]
     fn parse_func_proto(&mut self) -> FuncProto {
+        let start = self.lexer.span().start;
         let name = self.parse_identifier();
         let generics = if self.check(Token::Lt) {
             self.parse_generic_param_list()
@@ -826,7 +860,7 @@ impl<'source> Parser<'source> {
             generics,
             params,
             return_type,
-            span: self.lexer.span(),
+            span: start..self.previous_end.max(start),
         }
     }
 
@@ -841,6 +875,9 @@ impl<'source> Parser<'source> {
     //Param      = Identifier, ":", TypeExpr ;
 
     fn parse_func(&mut self, attributes: Vec<Attribute>) -> Stmt {
+        let start = attributes
+            .first()
+            .map_or(self.lexer.span().start, |attribute| attribute.span.start);
         if !self.expect(Token::KwFunc, "Expected func") {
             self.synchronize();
         }
@@ -852,6 +889,7 @@ impl<'source> Parser<'source> {
             Some(self.parse_block())
         };
         Stmt {
+            span: start..self.previous_end,
             attributes,
             stmt: StmtImpl::Function(FuncDecl { proto, body }),
         }
@@ -896,6 +934,9 @@ impl<'source> Parser<'source> {
 
     // struct, Ident ['<', generics, '>' ] '{' FieldList '}'
     fn parse_struct(&mut self, attributes: Vec<Attribute>) -> Stmt {
+        let start = attributes
+            .first()
+            .map_or(self.lexer.span().start, |attribute| attribute.span.start);
         if !self.expect(Token::KwStruct, "Expected struct") {
             self.synchronize();
         }
@@ -907,6 +948,7 @@ impl<'source> Parser<'source> {
         };
         let fields = self.parse_field_list();
         Stmt {
+            span: start..self.previous_end,
             attributes,
             stmt: StmtImpl::Struct(StructDecl {
                 name,

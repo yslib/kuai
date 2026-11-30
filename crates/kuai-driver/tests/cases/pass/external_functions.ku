@@ -1,0 +1,4 @@
+print(1);
+@extern("sys_print") func print(value: Any);
+@extern("sys_print") func echo(value: Any);
+echo(2);

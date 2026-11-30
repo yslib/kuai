@@ -12,6 +12,13 @@ pub struct Diagnostic {
     pub severity: Severity,
     pub span: std::ops::Range<usize>,
     pub message: String,
+    pub related: Vec<DiagnosticLabel>,
+}
+
+#[derive(Clone, Debug)]
+pub struct DiagnosticLabel {
+    pub span: std::ops::Range<usize>,
+    pub message: String,
 }
 
 impl Diagnostic {
@@ -20,7 +27,20 @@ impl Diagnostic {
             severity,
             span,
             message,
+            related: Vec::new(),
         }
+    }
+
+    pub fn with_related(
+        mut self,
+        span: std::ops::Range<usize>,
+        message: impl Into<String>,
+    ) -> Self {
+        self.related.push(DiagnosticLabel {
+            span,
+            message: message.into(),
+        });
+        self
     }
 }
 
@@ -124,21 +144,7 @@ impl From<syntax::diagnostic::Diagnostic> for Diagnostic {
             severity,
             span: value.span,
             message: value.message,
-        }
-    }
-}
-
-impl From<sema::diagnostic::Diagnostic> for Diagnostic {
-    fn from(value: sema::diagnostic::Diagnostic) -> Self {
-        let severity = match value.severity {
-            sema::diagnostic::Severity::Error => Severity::Error,
-            sema::diagnostic::Severity::Warning => Severity::Warning,
-            sema::diagnostic::Severity::Hint => Severity::Hint,
-        };
-        Self {
-            severity,
-            span: value.span,
-            message: value.message,
+            related: Vec::new(),
         }
     }
 }

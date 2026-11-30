@@ -1,0 +1,7 @@
+---
+source: crates/kuai-driver/tests/hir_test.rs
+expression: output
+input_file: crates/kuai-driver/tests/cases/unsupported/redefinition.ku
+---
+[Error] 0..12: dim declarations are not supported yet
+[Error] 13..25: dim declarations are not supported yet

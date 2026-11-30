@@ -1,0 +1,6 @@
+---
+source: crates/kuai-driver/tests/hir_test.rs
+expression: output
+input_file: crates/kuai-driver/tests/cases/fail/block_out_of_scope.ku
+---
+[Error] 36..37: undefined variable 'x'
