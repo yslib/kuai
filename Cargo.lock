@@ -397,6 +397,7 @@ name = "kuai-executor"
 version = "0.1.0"
 dependencies = [
  "kuai-ir",
+ "kurt",
 ]
 
 [[package]]

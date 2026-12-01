@@ -55,7 +55,12 @@ fn compile_and_run(
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     let mut error = std::io::stderr().lock();
-    let mut runtime = Runtime::new(&mut input, &mut output, &mut error);
+    let runtime = Runtime::new(&mut input, &mut output, &mut error);
+    #[cfg(feature = "cpu")]
+    let runtime = runtime.with_vendor(kurt::Vendor::Cpu);
+    #[cfg(all(not(feature = "cpu"), feature = "cuda"))]
+    let runtime = runtime.with_vendor(kurt::Vendor::Cuda);
+    let mut runtime = runtime;
     let value = kuai_executor::execute(&result.output.unwrap(), &mut runtime)
         .map_err(|error| miette::miette!("{error}"))?;
     if value != kuai_ir::Value::Unit {

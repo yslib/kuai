@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 kuai-ir = { path = "../kuai-ir" }
+kurt = { path = "../kurt", default-features = false }

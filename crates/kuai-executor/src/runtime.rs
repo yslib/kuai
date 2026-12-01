@@ -1,5 +1,6 @@
 //! Host resources available to running scripts.
 use kuai_ir::storage::{Idx, IndexVec};
+use kurt::{KuInstance, Vendor};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -64,6 +65,12 @@ pub struct Runtime<'io> {
     stdin: StreamId,
     stdout: StreamId,
     stderr: StreamId,
+    compute: Option<Compute>,
+}
+
+struct Compute {
+    vendor: Vendor,
+    instance: Option<KuInstance>,
 }
 
 impl<'io> Runtime<'io> {
@@ -81,7 +88,31 @@ impl<'io> Runtime<'io> {
             stdin,
             stdout,
             stderr,
+            compute: None,
         }
+    }
+
+    /// Select a vendor to initialize on the first execution with binary operations.
+    /// The runtime keeps that instance alive. Kurt allows one live instance per vendor.
+    pub fn with_vendor(mut self, vendor: Vendor) -> Self {
+        self.compute = Some(Compute {
+            vendor,
+            instance: None,
+        });
+        self
+    }
+
+    pub(crate) fn compute_instance(&mut self) -> Result<Option<KuInstance>, String> {
+        let Some(compute) = &mut self.compute else {
+            return Ok(None);
+        };
+        if compute.instance.is_none() {
+            compute.instance = Some(KuInstance::new(compute.vendor).map_err(|cause| {
+                format!("could not initialize {:?} vendor: {cause}", compute.vendor)
+            })?);
+        }
+        // A shared owner keeps the bindings alive while the executor borrows Runtime mutably.
+        Ok(compute.instance.clone())
     }
 
     pub fn stdin(&self) -> StreamId {
