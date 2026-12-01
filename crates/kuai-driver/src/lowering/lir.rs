@@ -70,7 +70,7 @@ mod tests {
         assert_eq!(
             kuai_executor::execute(
                 &program,
-                &mut kuai_executor::host::Host::new(
+                &mut kuai_executor::runtime::Runtime::new(
                     &mut std::io::empty(),
                     &mut Vec::new(),
                     &mut std::io::sink()

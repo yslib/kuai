@@ -197,7 +197,7 @@ mod tests {
         let mut output = Vec::new();
         let value = kuai_executor::execute(
             &encoded,
-            &mut kuai_executor::host::Host::new(
+            &mut kuai_executor::runtime::Runtime::new(
                 &mut std::io::empty(),
                 &mut output,
                 &mut std::io::sink(),

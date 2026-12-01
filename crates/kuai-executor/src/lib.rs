@@ -1,10 +1,10 @@
 //! Execution of scalar Kuai bytecode.
 
-pub mod host;
 mod native;
+pub mod runtime;
 
-use host::Host;
 use kuai_ir::storage::Idx;
+use runtime::Runtime;
 use std::fmt;
 
 use kuai_ir::opcode::{Instruction, Program, Register};
@@ -24,9 +24,9 @@ impl fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {}
 
-/// Bind externals, then execute with fresh, initially uninitialized registers.
+/// Bind externals, then execute with fresh registers and the caller's runtime.
 /// Binding failures are reported at pc zero, before any instruction executes.
-pub fn execute(program: &Program, host: &mut Host<'_>) -> Result<Value, RuntimeError> {
+pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, RuntimeError> {
     let functions = program
         .functions
         .iter()
@@ -42,7 +42,7 @@ pub fn execute(program: &Program, host: &mut Host<'_>) -> Result<Value, RuntimeE
             .ok_or_else(|| error(pc, "instruction pointer is outside the program"))?;
         match instruction {
             Instruction::Operation(operation) => {
-                execute_operation(operation, &mut registers, pc, host, &functions)?;
+                execute_operation(operation, &mut registers, pc, runtime, &functions)?;
                 pc += 1;
             }
             Instruction::Jump(target) => {
@@ -75,7 +75,7 @@ fn execute_operation(
     operation: &Operation<Register>,
     registers: &mut [Option<Value>],
     pc: usize,
-    host: &mut Host<'_>,
+    runtime: &mut Runtime<'_>,
     functions: &[native::BoundFunction<'_>],
 ) -> Result<(), RuntimeError> {
     match operation {
@@ -123,7 +123,7 @@ fn execute_operation(
                 .map(|arg| read(registers, *arg, pc).cloned())
                 .collect::<Result<Vec<_>, _>>()?;
             let result = function
-                .call(host, &args)
+                .call(runtime, &args)
                 .map_err(|cause| error(pc, cause))?;
             write(registers, *dst, result, pc)
         }

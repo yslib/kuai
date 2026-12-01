@@ -5,6 +5,7 @@ use driver::attr::registry::AttributeRegistry;
 use driver::compiler::Compiler;
 use driver::context::*;
 use driver::session::{Session, TargetArch};
+use kuai_executor::runtime::Runtime;
 use miette::Report;
 use rustyline::error::ReadlineError;
 use rustyline::{Config, DefaultEditor, EditMode};
@@ -54,14 +55,16 @@ fn compile_and_run(
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     let mut error = std::io::stderr().lock();
-    let mut host = kuai_executor::host::Host::new(&mut input, &mut output, &mut error);
-    let value = kuai_executor::execute(&result.output.unwrap(), &mut host)
+    let mut runtime = Runtime::new(&mut input, &mut output, &mut error);
+    let value = kuai_executor::execute(&result.output.unwrap(), &mut runtime)
         .map_err(|error| miette::miette!("{error}"))?;
     if value != kuai_ir::Value::Unit {
-        host.write_all(host.stdout(), format!("{value}\n").as_bytes())
+        runtime
+            .write_all(runtime.stdout(), format!("{value}\n").as_bytes())
             .map_err(|error| miette::miette!("Output failed: {error}"))?;
     }
-    host.flush(host.stdout())
+    runtime
+        .flush(runtime.stdout())
         .map_err(|error| miette::miette!("Output failed: {error}"))?;
     Ok(())
 }

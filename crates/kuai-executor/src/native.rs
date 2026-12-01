@@ -1,9 +1,9 @@
 //! Bind program declarations to host implementations once, before execution.
-use crate::host::Host;
+use crate::runtime::Runtime;
 use kuai_ir::Value;
 use kuai_ir::function::{ExternalFunction, ValueType};
 
-type NativeFn = fn(&mut Host<'_>, &[Value]) -> Result<Value, String>;
+type NativeFn = fn(&mut Runtime<'_>, &[Value]) -> Result<Value, String>;
 
 pub(crate) struct BoundFunction<'a> {
     declaration: &'a ExternalFunction,
@@ -27,7 +27,7 @@ pub(crate) fn bind(declaration: &ExternalFunction) -> Result<BoundFunction<'_>, 
 }
 
 impl BoundFunction<'_> {
-    pub(crate) fn call(&self, host: &mut Host<'_>, args: &[Value]) -> Result<Value, String> {
+    pub(crate) fn call(&self, runtime: &mut Runtime<'_>, args: &[Value]) -> Result<Value, String> {
         if args.len() != self.declaration.parameters.len()
             || !self
                 .declaration
@@ -41,7 +41,7 @@ impl BoundFunction<'_> {
                 self.declaration.symbol
             ));
         }
-        let result = (self.target)(host, args)?;
+        let result = (self.target)(runtime, args)?;
         if !self.declaration.result.accepts(&result) {
             return Err(format!(
                 "result does not match external function '{}'",
@@ -52,9 +52,10 @@ impl BoundFunction<'_> {
     }
 }
 
-fn print(host: &mut Host<'_>, args: &[Value]) -> Result<Value, String> {
+fn print(runtime: &mut Runtime<'_>, args: &[Value]) -> Result<Value, String> {
     let text = format!("{}\n", args[0]);
-    host.write_all(host.stdout(), text.as_bytes())
+    runtime
+        .write_all(runtime.stdout(), text.as_bytes())
         .map_err(|cause| format!("output failed: {cause}"))?;
     Ok(Value::Unit)
 }

@@ -1,4 +1,4 @@
-//! Host-owned byte streams. Handles remain local to this host; slots are never reused.
+//! Host resources available to running scripts.
 use kuai_ir::storage::{Idx, IndexVec};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -55,19 +55,22 @@ impl Write for Stream<'_> {
     }
 }
 
-/// Borrows standard ports and owns opened files until close or host destruction.
-pub struct Host<'a> {
-    streams: IndexVec<StreamId, Option<Stream<'a>>>,
+/// Resources shared across executions that use this runtime.
+///
+/// Standard streams are borrowed and opened files are owned. Stream IDs refer
+/// to this runtime's table, where closed slots are never reused.
+pub struct Runtime<'io> {
+    streams: IndexVec<StreamId, Option<Stream<'io>>>,
     stdin: StreamId,
     stdout: StreamId,
     stderr: StreamId,
 }
 
-impl<'a> Host<'a> {
+impl<'io> Runtime<'io> {
     pub fn new(
-        input: &'a mut dyn Read,
-        output: &'a mut dyn Write,
-        error: &'a mut dyn Write,
+        input: &'io mut dyn Read,
+        output: &'io mut dyn Write,
+        error: &'io mut dyn Write,
     ) -> Self {
         let mut streams = IndexVec::new();
         let stdin = streams.push(Some(Stream::Input(input)));
@@ -119,7 +122,7 @@ impl<'a> Host<'a> {
         }
         Ok(())
     }
-    fn stream(&mut self, id: StreamId) -> io::Result<&mut Stream<'a>> {
+    fn stream(&mut self, id: StreamId) -> io::Result<&mut Stream<'io>> {
         self.streams
             .get_mut(id)
             .and_then(Option::as_mut)
