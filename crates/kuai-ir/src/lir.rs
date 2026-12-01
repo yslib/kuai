@@ -2,6 +2,7 @@
 use crate::Operation;
 use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
+use crate::tensor::{TensorPayload, TensorPayloadId};
 use std::fmt;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -37,6 +38,7 @@ impl Idx for RegisterId {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
     pub functions: IndexVec<FunctionId, ExternalFunction>,
+    pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub registers: IndexVec<RegisterId, ()>,
     pub labels: IndexVec<LabelId, ()>,
     pub instructions: Vec<Instruction>,

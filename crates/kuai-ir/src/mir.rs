@@ -1,6 +1,7 @@
 //! Mutable registers and a control-flow graph owned by one program.
 use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
+use crate::tensor::{TensorPayload, TensorPayloadId};
 use crate::{BinaryOp, Operation, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -30,6 +31,7 @@ impl Idx for RegisterId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
     pub functions: IndexVec<FunctionId, ExternalFunction>,
+    pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub registers: IndexVec<RegisterId, ()>,
     pub blocks: IndexVec<BlockId, Block>,
     pub entry: BlockId,
@@ -41,6 +43,7 @@ impl Default for Program {
         let entry = blocks.push(Block::default());
         Self {
             functions: IndexVec::new(),
+            tensor_payloads: IndexVec::new(),
             registers: IndexVec::new(),
             blocks,
             entry,
@@ -101,6 +104,11 @@ impl<'a> Builder<'a> {
     pub fn constant(&mut self, value: Value) -> RegisterId {
         let dst = self.register();
         self.emit(Operation::Constant { dst, value });
+        dst
+    }
+    pub fn load_tensor(&mut self, payload: TensorPayloadId) -> RegisterId {
+        let dst = self.register();
+        self.emit(Operation::LoadTensor { dst, payload });
         dst
     }
     pub fn copy(&mut self, src: RegisterId) -> RegisterId {

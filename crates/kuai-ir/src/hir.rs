@@ -1,6 +1,7 @@
 //! Resolved, structured control flow with flat, body-owned expression/block tables.
 use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::{Idx, IndexVec};
+use crate::tensor::{TensorPayload, TensorPayloadId};
 use crate::{BinaryOp, Value};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -42,6 +43,7 @@ impl Idx for BlockId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
     pub functions: IndexVec<FunctionId, ExternalFunction>,
+    pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub locals: IndexVec<LocalId, ()>,
     pub expressions: IndexVec<ExprId, Expression>,
     pub blocks: IndexVec<BlockId, Block>,
@@ -54,6 +56,7 @@ impl Default for Program {
         let body = blocks.push(Block::default());
         Self {
             functions: IndexVec::new(),
+            tensor_payloads: IndexVec::new(),
             locals: IndexVec::new(),
             expressions: IndexVec::new(),
             blocks,
@@ -74,6 +77,7 @@ pub enum Expression {
         args: Vec<ExprId>,
     },
     Constant(Value),
+    TensorLiteral(TensorPayloadId),
     Local(LocalId),
     Negate(ExprId),
     Binary {
@@ -132,6 +136,12 @@ impl<'a> Builder<'a> {
     }
     pub fn constant(&mut self, value: Value) -> ExprId {
         self.program.expressions.push(Expression::Constant(value))
+    }
+    pub fn tensor_literal(&mut self, payload: TensorPayload) -> ExprId {
+        let payload = self.program.tensor_payloads.push(payload);
+        self.program
+            .expressions
+            .push(Expression::TensorLiteral(payload))
     }
     pub fn read_local(&mut self, local: LocalId) -> ExprId {
         self.program.expressions.push(Expression::Local(local))

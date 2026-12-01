@@ -26,6 +26,7 @@ pub fn lower(source: &lir::Program) -> Result<opcode::Program, String> {
     }
     let mut program = opcode::Program {
         functions: source.functions.clone(),
+        tensor_payloads: source.tensor_payloads.clone(),
         ..Default::default()
     };
     let mut builder = opcode::Builder::new(&mut program);

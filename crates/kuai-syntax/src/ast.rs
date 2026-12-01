@@ -243,8 +243,11 @@ pub enum Expr {
         indices: Vec<Expr>,
     },
 
-    // Vector literal: [1 2 3] or [1, 2, 3]
-    VectorLiteral(Vec<Expr>),
+    // Whitespace or commas separate elements. Semicolons separate rows.
+    TensorLiteral {
+        rows: Vec<Vec<Expr>>,
+        span: Span,
+    },
 
     Call {
         func: Box<Expr>, // it's not identity, could be member access or other expression

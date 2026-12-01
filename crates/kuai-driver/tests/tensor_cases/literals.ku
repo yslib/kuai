@@ -1,0 +1,5 @@
+let column = [10 20];
+let floats = [1.5, -2.25];
+let flags = [true false];
+let matrix = [1 2 3; 4 5 6];
+return matrix + 1;

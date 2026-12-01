@@ -5,6 +5,7 @@ use std::collections::HashMap;
 pub fn lower(source: &hir::Program) -> mir::Program {
     let mut program = mir::Program {
         functions: source.functions.clone(),
+        tensor_payloads: source.tensor_payloads.clone(),
         ..Default::default()
     };
     let mut builder = mir::Builder::new(&mut program);
@@ -60,6 +61,7 @@ impl Lowerer<'_, '_> {
                 self.builder.call(*function, &args)
             }
             hir::Expression::Constant(value) => self.builder.constant(value.clone()),
+            hir::Expression::TensorLiteral(payload) => self.builder.load_tensor(*payload),
             hir::Expression::Local(local) => self.builder.copy(self.locals[local]),
             hir::Expression::Negate(operand) => {
                 let operand = self.expression_inner(*operand, values);

@@ -109,6 +109,7 @@ fn execute_operation(
 ) -> Result<(), RuntimeError> {
     match operation {
         Operation::Constant { dst, value } => write(registers, *dst, value.clone(), pc),
+        Operation::LoadTensor { .. } => Err(error(pc, "tensor execution is not supported yet")),
         Operation::Copy { dst, src } => {
             let value = read(registers, *src, pc)?.clone();
             write(registers, *dst, value, pc)

@@ -1,0 +1,5 @@
+let ragged = [1 2; 3];
+let mixed = [1 2.0];
+let nested = [[1], [2]];
+let empty = [];
+let empty_row = [1;];

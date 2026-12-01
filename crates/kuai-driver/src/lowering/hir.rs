@@ -1,6 +1,7 @@
 //! Resolve script locals, collect semantic diagnostics, and build structured HIR.
 use crate::diagnostic::{CompileResult, Diagnostic, Severity};
 use kuai_ir::function::FunctionId;
+use kuai_ir::tensor::{TensorData, TensorPayload};
 use kuai_ir::{BinaryOp, Value, hir};
 use std::collections::HashMap;
 use syntax::ast;
@@ -299,6 +300,7 @@ impl Lowerer<'_, '_> {
                 };
                 self.builder.constant(value)
             }
+            ast::Expr::TensorLiteral { rows, span } => self.tensor_literal(rows, span)?,
             ast::Expr::Variable(name) => {
                 let local = self.resolve(name)?;
                 self.builder.read_local(local)
@@ -329,6 +331,62 @@ impl Lowerer<'_, '_> {
                 return None;
             }
         })
+    }
+
+    fn tensor_literal(&mut self, rows: &[Vec<ast::Expr>], span: &ast::Span) -> Option<hir::ExprId> {
+        use ast::{Expr, Literal};
+
+        if rows.is_empty() || rows.iter().any(Vec::is_empty) {
+            self.error(
+                span,
+                "tensor literal requires at least one element in each row",
+            );
+            return None;
+        }
+        let columns = rows[0].len();
+        if rows.iter().any(|row| row.len() != columns) {
+            self.error(span, "tensor literal rows must have the same length");
+            return None;
+        }
+        let shape = if rows.len() == 1 {
+            vec![columns]
+        } else {
+            vec![rows.len(), columns]
+        };
+        // Source elements are written by row. Kurt uploads by column.
+        let elements = (0..columns).flat_map(|column| rows.iter().map(move |row| &row[column]));
+        let data = match &rows[0][0] {
+            Expr::Literal(Literal::Int(_)) => elements
+                .map(|element| match element {
+                    Expr::Literal(Literal::Int(value)) => Some(*value),
+                    _ => None,
+                })
+                .collect::<Option<_>>()
+                .map(TensorData::I64),
+            Expr::Literal(Literal::Float(_)) => elements
+                .map(|element| match element {
+                    Expr::Literal(Literal::Float(value)) => Some(*value),
+                    _ => None,
+                })
+                .collect::<Option<_>>()
+                .map(TensorData::F64),
+            Expr::Literal(Literal::Bool(_)) => elements
+                .map(|element| match element {
+                    Expr::Literal(Literal::Bool(value)) => Some(*value),
+                    _ => None,
+                })
+                .collect::<Option<_>>()
+                .map(TensorData::Bool),
+            _ => None,
+        };
+        let Some(data) = data else {
+            self.error(
+                span,
+                "tensor elements must be literals of the same type (i64, f64, or bool)",
+            );
+            return None;
+        };
+        Some(self.builder.tensor_literal(TensorPayload { shape, data }))
     }
 
     fn call(

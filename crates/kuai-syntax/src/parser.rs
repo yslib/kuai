@@ -1168,13 +1168,19 @@ impl<'source> Parser<'source> {
         left
     }
 
-    // parse [1 2 3] or [1, 2, 3]
+    // Parse a vector or semicolon-separated matrix rows.
     fn parse_array_literal(&mut self) -> Expr {
+        let start = self.lexer.span().start;
         self.expect(Token::LBracket, "Expected '[' at start of array literal");
-        let mut elements = Vec::new();
+        let mut rows = vec![Vec::new()];
         while !self.check(Token::RBracket) && self.current_token.is_some() {
+            if self.check(Token::SemiColon) {
+                self.advance();
+                rows.push(Vec::new());
+                continue;
+            }
             let expr = self.parse_expr(0);
-            elements.push(expr);
+            rows.last_mut().unwrap().push(expr);
             if self.check(Token::Comma) {
                 self.advance();
             }
@@ -1182,7 +1188,10 @@ impl<'source> Parser<'source> {
             // so just continue parsing without requiring comma.
         }
         self.expect(Token::RBracket, "Expected ']' at end of array literal");
-        Expr::VectorLiteral(elements)
+        Expr::TensorLiteral {
+            rows,
+            span: start..self.previous_end,
+        }
     }
 
     fn parse_index_access(&mut self, target: Expr) -> Expr {

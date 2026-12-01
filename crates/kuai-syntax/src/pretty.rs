@@ -197,7 +197,20 @@ impl Pretty for Expr {
                 .append(wrap_list(alloc, ctx, "[", indices, "]"))
                 .append(alloc.text(")"))
                 .group(),
-            Expr::VectorLiteral(exprs) => wrap_list(alloc, ctx, "[", exprs, "]"),
+            Expr::TensorLiteral { rows, .. } => {
+                if let [row] = rows.as_slice() {
+                    wrap_list(alloc, ctx, "[", row, "]")
+                } else {
+                    alloc
+                        .text("[")
+                        .append(alloc.intersperse(
+                            rows.iter().map(|row| wrap_list(alloc, ctx, "", row, "")),
+                            alloc.text(";").append(alloc.line()),
+                        ))
+                        .append(alloc.text("]"))
+                        .group()
+                }
+            }
             Expr::Call {
                 func,
                 generics,

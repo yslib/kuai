@@ -4,12 +4,14 @@
 use crate::Operation;
 use crate::function::{ExternalFunction, FunctionId};
 use crate::storage::IndexVec;
+use crate::tensor::{TensorPayload, TensorPayloadId};
 
 pub type Register = usize;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
     pub functions: IndexVec<FunctionId, ExternalFunction>,
+    pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub register_count: usize,
     pub instructions: Vec<Instruction>,
 }

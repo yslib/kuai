@@ -6,7 +6,9 @@ pub mod lir;
 pub mod mir;
 pub mod opcode;
 pub mod storage;
+pub mod tensor;
 use function::FunctionId;
+use tensor::TensorPayloadId;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -50,6 +52,10 @@ pub enum Operation<Register> {
         dst: Register,
         value: Value,
     },
+    LoadTensor {
+        dst: Register,
+        payload: TensorPayloadId,
+    },
     Copy {
         dst: Register,
         src: Register,
@@ -84,6 +90,10 @@ impl<R: Copy> Operation<R> {
             Self::Constant { dst, value } => Operation::Constant {
                 dst: map(*dst),
                 value: value.clone(),
+            },
+            Self::LoadTensor { dst, payload } => Operation::LoadTensor {
+                dst: map(*dst),
+                payload: *payload,
             },
             Self::Copy { dst, src } => Operation::Copy {
                 dst: map(*dst),
