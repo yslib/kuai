@@ -46,6 +46,7 @@ TYPE_F64      = "f64" ;
 DOT           = "." ;
 DOUBLE_DOT    = ".." ;
 COMMA         = "," ;
+PIPE          = "|" ;
 COLON         = ":" ;
 DOUBLE_COLON  = "::" ;
 SEMI_COLON    = ";" ;
@@ -193,12 +194,27 @@ primary_expr    = INTEGER_LITERAL
                 | KW_FALSE
                 | IDENTIFIER
                 | array_literal
-                | LPAREN, expr, RPAREN ;
+                | LPAREN, expr, RPAREN
+                | LPAREN, qualified_expr, RPAREN
+                | tuple_expr ;
 
-array_literal   = LBRACKET, expr, { ( COMMA | " " ), expr }, RBRACKET ;
+array_literal   = LBRACKET, ( qualified_expr | tensor_rows ), RBRACKET ;
+tensor_rows     = tensor_row, { SEMI_COLON, tensor_row } ;
+tensor_row      = [ expr, { ( COMMA | " " ), expr }, [ COMMA ] ] ;
+tuple_expr      = LPAREN, expr, COMMA, [ expr, { COMMA, expr }, [ COMMA ] ], RPAREN ;
 (* Subtraction is whitespace-independent: [1 -2] is one subtraction expression.
    Use [1, -2] for separate positive and negative elements. *)
 
-argument_list   = [ argument, { COMMA, argument } ] ;
+argument_list   = qualified_expr | [ argument, { COMMA, argument }, [ COMMA ] ] ;
+qualified_expr  = expr, PIPE, qualifier, { COMMA, qualifier }, [ COMMA ] ;
+qualifier       = pattern, KW_IN, generator_source
+                | KW_LET, pattern, ASSIGN, expr
+                | expr ;
+pattern         = IDENTIFIER | LPAREN, pattern, COMMA, [ pattern, { COMMA, pattern }, [ COMMA ] ], RPAREN ;
+generator_source = expr, [ DOUBLE_DOT, expr, [ KW_STEP, expr ] ] ;
+(* A qualified expression requires at least one generator. A bare qualified
+   argument must be the only argument; otherwise parenthesize it.
+   Qualifiers bind left to right and the body sees all bindings.
+   Shape, materialization, reduction and execution are not parser semantics. *)
 argument        = [ IDENTIFIER, ASSIGN ], expr ; (* Named or Positional *)
 
