@@ -122,6 +122,9 @@ pub enum Token {
     #[token("..")]
     DoubleDot, // range
 
+    #[token("|")]
+    Pipe,
+
     #[token(",")]
     Comma,
 

@@ -271,12 +271,40 @@ pub enum Expr {
         span: Span,
     },
 
+    Tuple(Vec<Expr>),
+    Range(Box<Range>),
+    /// A qualified expression passed to a consumer without materializing a tensor.
+    Generator(Box<QualifiedExpr>),
+    /// Bracketed construction; shape and representation are decided after parsing.
+    Comprehension(Box<QualifiedExpr>),
+
     Call {
         func: Box<Expr>, // it's not identity, could be member access or other expression
         generics: Vec<TypeExpr>, // turbo-fish style generics in expressions
         args: Vec<Argument>,
     },
 
+    Error(Span),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct QualifiedExpr {
+    pub body: Expr,
+    pub qualifiers: Vec<Qualifier>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pattern {
+    Name(Ident),
+    Tuple(Vec<Pattern>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Qualifier {
+    Bind { pattern: Pattern, source: Expr },
+    Let { pattern: Pattern, value: Expr },
+    Filter(Expr),
     Error(Span),
 }
 

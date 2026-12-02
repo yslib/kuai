@@ -238,7 +238,17 @@ impl<'source> Parser<'source> {
             return args;
         }
         while !self.check(Token::RParen) && self.current_token.is_some() {
+            let start = self.lexer.span().start;
             match self.parse_argument() {
+                Ok(Argument::Positional(body)) if self.check(Token::Pipe) => {
+                    if !args.is_empty() {
+                        self.report_error("A generator mixed with other arguments must be parenthesized");
+                    }
+                    args.push(Argument::Positional(Expr::Generator(Box::new(
+                        self.parse_qualified(body, start, Token::RParen),
+                    ))));
+                    break;
+                }
                 Ok(a) => args.push(a),
                 Err(_) => {
                     self.synchronize_until(&[Token::Comma, Token::RParen]);
@@ -1090,7 +1100,23 @@ impl<'source> Parser<'source> {
             Some(Token::LBracket) => self.parse_array_literal(),
             Some(Token::LParen) => {
                 self.advance(); // consume '('
+                let start = self.lexer.span().start;
                 let expr = self.parse_expr(0);
+                let expr = if self.check(Token::Pipe) {
+                    Expr::Generator(Box::new(self.parse_qualified(expr, start, Token::RParen)))
+                } else if self.check(Token::Comma) {
+                    let mut items = vec![expr];
+                    while self.check(Token::Comma) {
+                        self.advance();
+                        if self.check(Token::RParen) {
+                            break;
+                        }
+                        items.push(self.parse_expr(0));
+                    }
+                    Expr::Tuple(items)
+                } else {
+                    expr
+                };
                 self.expect(Token::RParen, "Expected ')' after expression");
                 expr
             }
@@ -1224,7 +1250,93 @@ impl<'source> Parser<'source> {
         left
     }
 
-    // Parse a vector or semicolon-separated matrix rows.
+    // Convert only names and tuples of names into binding patterns.
+    fn binding_pattern(expr: Expr) -> Option<Pattern> {
+        match expr {
+            Expr::Variable(name) => Some(Pattern::Name(name)),
+            Expr::Tuple(items) => items
+                .into_iter()
+                .map(Self::binding_pattern)
+                .collect::<Option<Vec<_>>>()
+                .map(Pattern::Tuple),
+            _ => None,
+        }
+    }
+
+    // Ranges are accepted as generator sources without changing ordinary
+    // expression precedence or the existing for-loop grammar.
+    fn parse_generator_source(&mut self) -> Expr {
+        let start = self.lexer.span().start;
+        let first = self.parse_expr(0);
+        if !self.check(Token::DoubleDot) {
+            return first;
+        }
+        self.advance();
+        let end = self.parse_expr(0);
+        let step = if self.check(Token::KwStep) {
+            self.advance();
+            Some(self.parse_expr(0))
+        } else {
+            None
+        };
+        Expr::Range(Box::new(Range {
+            start: first,
+            end,
+            step,
+            span: start..self.previous_end.max(start),
+        }))
+    }
+
+    fn parse_qualified(&mut self, body: Expr, start: usize, close: Token) -> QualifiedExpr {
+        self.expect(Token::Pipe, "Expected '|' before qualifiers");
+        let mut qualifiers = Vec::new();
+        let mut has_generator = false;
+        while self.current_token.is_some() && !self.check(close.clone()) {
+            let begin = self.lexer.span().start;
+            let is_let = self.check(Token::KwLet);
+            if is_let {
+                self.advance();
+            }
+            let head = self.parse_expr(0);
+            let qualifier = if is_let || self.check(Token::KwIn) {
+                let pattern = Self::binding_pattern(head);
+                let value = if is_let {
+                    self.expect(Token::Assign, "Expected '=' in qualifier binding");
+                    self.parse_expr(0)
+                } else {
+                    self.advance();
+                    has_generator = true;
+                    self.parse_generator_source()
+                };
+                match pattern {
+                    Some(pattern) if is_let => Qualifier::Let { pattern, value },
+                    Some(pattern) => Qualifier::Bind { pattern, source: value },
+                    None => {
+                        self.report_error("Expected name or tuple of names in qualifier binding");
+                        Qualifier::Error(begin..self.previous_end.max(begin))
+                    }
+                }
+            } else {
+                Qualifier::Filter(head)
+            };
+            qualifiers.push(qualifier);
+            if self.check(Token::Comma) {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        if !has_generator {
+            self.report_error("A qualified expression requires at least one generator");
+        }
+        QualifiedExpr {
+            body,
+            qualifiers,
+            span: start..self.previous_end.max(start),
+        }
+    }
+
+    // Preserve existing comma/whitespace-separated vector literals.
     fn parse_array_literal(&mut self) -> Expr {
         let start = self.lexer.span().start;
         self.expect(Token::LBracket, "Expected '[' at start of array literal");
@@ -1236,12 +1348,18 @@ impl<'source> Parser<'source> {
                 continue;
             }
             let expr = self.parse_expr(0);
+            if self.check(Token::Pipe) {
+                if rows.len() != 1 || !rows[0].is_empty() {
+                    self.report_error("A comprehension must have exactly one body expression");
+                }
+                let qualified = self.parse_qualified(expr, start, Token::RBracket);
+                self.expect(Token::RBracket, "Expected ']' after comprehension");
+                return Expr::Comprehension(Box::new(qualified));
+            }
             rows.last_mut().unwrap().push(expr);
             if self.check(Token::Comma) {
                 self.advance();
             }
-            // For Julia-style arrays, whitespace-separated elements are allowed,
-            // so just continue parsing without requiring comma.
         }
         self.expect(Token::RBracket, "Expected ']' at end of array literal");
         Expr::TensorLiteral {

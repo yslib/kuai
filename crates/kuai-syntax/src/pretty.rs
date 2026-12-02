@@ -211,6 +211,16 @@ impl Pretty for Expr {
                         .group()
                 }
             }
+            Expr::Tuple(items) => wrap_list(alloc, ctx, "(<tuple> ", items, ")"),
+            Expr::Range(range) => range.to_doc(alloc, ctx),
+            Expr::Generator(expr) => alloc
+                .text("(<generator> ")
+                .append(expr.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
+            Expr::Comprehension(expr) => alloc
+                .text("(<comprehension> ")
+                .append(expr.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
             Expr::Call {
                 func,
                 generics,
@@ -227,6 +237,61 @@ impl Pretty for Expr {
             }
             Expr::Error(_) => alloc.text("<error>"),
         }
+    }
+}
+
+impl Pretty for Pattern {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            Pattern::Name(name) => name.to_doc(alloc, ctx),
+            Pattern::Tuple(items) => wrap_list(alloc, ctx, "(<tuple> ", items, ")"),
+        }
+    }
+}
+
+impl Pretty for Qualifier {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            Qualifier::Bind { pattern, source } => alloc
+                .text("(<in> ")
+                .append(pattern.to_doc(alloc, ctx))
+                .append(alloc.space())
+                .append(source.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
+            Qualifier::Let { pattern, value } => alloc
+                .text("(<let> ")
+                .append(pattern.to_doc(alloc, ctx))
+                .append(alloc.text(" = "))
+                .append(value.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
+            Qualifier::Filter(expr) => alloc
+                .text("(<filter> ")
+                .append(expr.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
+            Qualifier::Error(_) => alloc.text("<error>"),
+        }
+    }
+}
+
+impl Pretty for QualifiedExpr {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        self.body
+            .to_doc(alloc, ctx)
+            .append(alloc.text(" | "))
+            .append(wrap_list(alloc, ctx, "[", &self.qualifiers, "]"))
+            .group()
     }
 }
 
