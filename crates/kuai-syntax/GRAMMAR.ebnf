@@ -144,7 +144,13 @@ primitive_type  = TYPE_BOOL | TYPE_CHAR | TYPE_I8 | TYPE_I16 | TYPE_I32 | TYPE_I
 
 named_type      = IDENTIFIER, [ generic_arg_list ] ;
 
-tensor_shape    = LBRACKET, expr, { COMMA, expr }, RBRACKET ;
+tensor_shape    = LBRACKET, [ dim_expr, { COMMA, dim_expr }, [ COMMA ] ], RBRACKET ;
+dim_expr        = dim_term, { ( PLUS | MINUS ), dim_term } ;
+dim_term        = dim_atom, { ( STAR | SLASH ), dim_atom } ;
+dim_atom        = INTEGER_LITERAL | IDENTIFIER | LPAREN, dim_expr, RPAREN ;
+(* Shape expressions are restricted to symbolic integer arithmetic.
+   Extent validity and name resolution belong to semantic analysis.
+   Dim declaration bounds/initializers still use ordinary expressions. *)
 
 (* Expressions (Pratt Parser structure implied) *)
 (* Precedence (lowest to highest):

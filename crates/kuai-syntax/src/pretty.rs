@@ -230,6 +230,40 @@ impl Pretty for Expr {
     }
 }
 
+impl Pretty for DimExpr {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            DimExpr::Int(value) => Literal::Int(*value).to_doc(alloc, ctx),
+            DimExpr::Name(name) => name.to_doc(alloc, ctx),
+            DimExpr::Binary { left, op, right } => {
+                let op = match op {
+                    DimBinaryOp::Add => BinaryOp::Plus,
+                    DimBinaryOp::Sub => BinaryOp::Minus,
+                    DimBinaryOp::Mul => BinaryOp::Star,
+                    DimBinaryOp::Div => BinaryOp::Slash,
+                };
+                alloc
+                    .text("(")
+                    .append(op.to_doc(alloc, ctx))
+                    .append(alloc.space())
+                    .append(
+                        left.to_doc(alloc, ctx)
+                            .append(alloc.text(","))
+                            .append(alloc.softline())
+                            .append(right.to_doc(alloc, ctx)),
+                    )
+                    .append(alloc.text(")"))
+                    .group()
+            }
+            DimExpr::Error(_) => alloc.text("<error>"),
+        }
+    }
+}
+
 impl Pretty for TypeExpr {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where

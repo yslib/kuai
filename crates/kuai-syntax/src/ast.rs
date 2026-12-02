@@ -152,12 +152,34 @@ pub enum TypeExpr {
     // For example: Vector<f32>[128, 128].
     Tensor {
         base: Box<TypeExpr>,
-        shape: Vec<Expr>,
+        shape: Vec<DimExpr>,
     },
 
     Error {
         span: Span,
     },
+}
+
+/// Restricted symbolic extent expression. Positivity, name resolution and
+/// arithmetic validity are checked by later semantic stages.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DimExpr {
+    Int(i64),
+    Name(Ident),
+    Binary {
+        left: Box<DimExpr>,
+        op: DimBinaryOp,
+        right: Box<DimExpr>,
+    },
+    Error(Span),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DimBinaryOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
 }
 
 #[derive(Debug, Clone, PartialEq)]
