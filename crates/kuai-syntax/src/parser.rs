@@ -664,23 +664,79 @@ impl<'source> Parser<'source> {
     }
 
     // [dim1, dim2, ...]
-    fn parse_shape_expr(&mut self) -> Vec<Expr> {
+    // Shape grammar is intentionally separate from general value expressions.
+    fn parse_dim_expr(&mut self, min_bp: u8) -> DimExpr {
+        let mut left = match self.current_token {
+            Some(Token::IntegerLiteral) => {
+                let span = self.lexer.span();
+                let value = self.current_slice.parse::<i64>();
+                self.advance();
+                match value {
+                    Ok(value) => DimExpr::Int(value),
+                    Err(_) => {
+                        self.report_error("Dimension literal is out of range");
+                        DimExpr::Error(span)
+                    }
+                }
+            }
+            Some(Token::Identifier) => DimExpr::Name(self.parse_identifier()),
+            Some(Token::LParen) => {
+                self.advance();
+                let value = self.parse_dim_expr(0);
+                self.expect(Token::RParen, "Expected ')' after dimension expression");
+                value
+            }
+            _ => {
+                let span = self.lexer.span();
+                self.report_error("Expected integer, dimension name or parenthesized dimension expression");
+                // The caller owns delimiters; leave them available for recovery.
+                if !matches!(
+                    self.current_token,
+                    None | Some(Token::Comma | Token::RBracket | Token::RParen)
+                ) {
+                    self.advance();
+                }
+                return DimExpr::Error(span);
+            }
+        };
+
+        loop {
+            let (op, l_bp, r_bp) = match self.current_token {
+                Some(Token::Plus) => (DimBinaryOp::Add, 1, 2),
+                Some(Token::Minus) => (DimBinaryOp::Sub, 1, 2),
+                Some(Token::Star) => (DimBinaryOp::Mul, 3, 4),
+                Some(Token::Slash) => (DimBinaryOp::Div, 3, 4),
+                _ => break,
+            };
+            if l_bp < min_bp {
+                break;
+            }
+            self.advance();
+            let right = self.parse_dim_expr(r_bp);
+            left = DimExpr::Binary {
+                left: Box::new(left),
+                op,
+                right: Box::new(right),
+            };
+        }
+        left
+    }
+
+    fn parse_shape_expr(&mut self) -> Vec<DimExpr> {
         let mut shape = Vec::new();
         if !self.expect(Token::LBracket, "Expected '[' at start of shape expression") {
             return shape;
         }
         while !self.check(Token::RBracket) && self.current_token.is_some() {
-            match self.parse_expr(0) {
-                Expr::Error { .. } => {
-                    self.synchronize_until(&[Token::Comma, Token::RBracket]);
-                }
-                dim_expr => shape.push(dim_expr),
-            }
+            shape.push(self.parse_dim_expr(0));
             if self.check(Token::Comma) {
-                self.advance(); // consume ','
+                self.advance();
             } else if !self.check(Token::RBracket) {
-                // Expected comma or closing ], break to avoid infinite loop
-                break;
+                self.report_error("Expected ',' or ']' after dimension expression");
+                self.synchronize_until(&[Token::Comma, Token::RBracket]);
+                if self.check(Token::Comma) {
+                    self.advance();
+                }
             }
         }
         self.expect(Token::RBracket, "Expected ']' at end of shape expression");
