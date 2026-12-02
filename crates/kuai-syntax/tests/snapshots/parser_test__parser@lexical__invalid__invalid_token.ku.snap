@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/lexical/invalid/invalid_token.ku
+---
+[Error] 0..1: Invalid token

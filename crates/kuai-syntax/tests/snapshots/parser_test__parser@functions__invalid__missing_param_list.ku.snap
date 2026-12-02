@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/functions/invalid/missing_param_list.ku
+---
+[Error] 9..10: Expected '(' at start of parameter list

@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/comprehension/invalid/matrix_as_qualifiers.ku
+---
+[Error] 6..7: A comprehension must have exactly one body expression

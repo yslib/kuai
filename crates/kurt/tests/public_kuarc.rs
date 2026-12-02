@@ -13,6 +13,19 @@ fn erased_retention_preserves_native_identity() {
 }
 
 #[test]
+fn cloned_converted_reference_preserves_identity_after_other_owners_drop() -> Result<()> {
+    let original = KuArc::<KuScalar>::new(42_i64)?;
+    let raw = original.as_raw();
+    let erased: KuArc<KuObject<'static>> = original.clone().into();
+    drop(original);
+
+    let scalar = KuArc::<KuScalar>::try_from(erased)?;
+    assert_eq!(scalar.as_raw(), raw);
+    assert_eq!(scalar.value(), ScalarValue::I64(42));
+    Ok(())
+}
+
+#[test]
 fn clone_preserves_payload_after_other_rust_and_native_owners_drop() -> Result<()> {
     let original = KuArc::<KuString>::new(b"native\0shared")?;
     let raw = original.as_raw();
@@ -77,7 +90,11 @@ fn independent_kinds_upcast_and_downcast_without_changing_identity() -> Result<(
 #[test]
 fn wrong_kind_downcast_leaves_another_owner_usable() -> Result<()> {
     let scalar = KuArc::<KuScalar>::new(42_i64)?;
-    let object: KuArc<KuObject<'static>> = scalar.clone().into();
+    let object = {
+        let array = KuArc::<KuArray<'static>>::new(&[scalar.clone().into()])?;
+        array.get(0)?
+    };
+    assert_eq!(object.kind(), KuObjectKind::Scalar);
     assert_eq!(object.as_raw(), scalar.as_raw());
     assert!(matches!(
         KuArc::<KuString>::try_from(object),

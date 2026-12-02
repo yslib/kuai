@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/comprehension/valid/matrix_literal.ku
+---
+[(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)]
+(<comprehension> [(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)] | [(<in> k K)])

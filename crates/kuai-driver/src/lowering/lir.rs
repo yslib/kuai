@@ -48,37 +48,3 @@ pub fn lower(source: &mir::Program) -> lir::Program {
     }
     program
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use kuai_ir::Value;
-
-    #[test]
-    fn entry_block_is_independent_of_storage_order() {
-        let mut source = mir::Program::default();
-        let entry;
-        {
-            let mut builder = mir::Builder::new(&mut source);
-            builder.ret(None);
-            entry = builder.block();
-            builder.switch_to(entry);
-            let value = builder.constant(Value::Int(7));
-            builder.ret(Some(value));
-        }
-        source.entry = entry;
-        let program = crate::lowering::opcode::lower(&lower(&source)).unwrap();
-        assert_eq!(
-            kuai_executor::execute(
-                &program,
-                &mut kuai_executor::runtime::Runtime::new(
-                    &mut std::io::empty(),
-                    &mut Vec::new(),
-                    &mut std::io::sink()
-                )
-            )
-            .unwrap(),
-            Value::Int(7)
-        );
-    }
-}

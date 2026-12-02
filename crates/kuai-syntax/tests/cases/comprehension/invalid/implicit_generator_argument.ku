@@ -1,0 +1,1 @@
+reduce(add, x | x in X);

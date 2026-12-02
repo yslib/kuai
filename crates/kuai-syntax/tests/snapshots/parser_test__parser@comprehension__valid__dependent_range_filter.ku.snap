@@ -1,0 +1,9 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/comprehension/valid/dependent_range_filter.ku
+---
+(<comprehension> x | [(<in> i N), (<in> j (<range> (<i64> 0)..(<+> i,
+(<i64> 1)) step (<i64> 2))), (<let> x = (<index> A [i, j])), (<filter> (<>> x,
+(<i64> 0)))])

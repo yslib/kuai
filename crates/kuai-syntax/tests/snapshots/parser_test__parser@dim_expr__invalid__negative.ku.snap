@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/dim_expr/invalid/negative.ku
+---
+[Error] 14..15: Expected integer, dimension name or parenthesized dimension expression
+[Error] 15..16: Expected ',' or ']' after dimension expression

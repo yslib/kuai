@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/dim_expr/invalid/missing_operand.ku
+---
+[Error] 17..18: Expected integer, dimension name or parenthesized dimension expression

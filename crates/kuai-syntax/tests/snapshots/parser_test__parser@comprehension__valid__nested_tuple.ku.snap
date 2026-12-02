@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/comprehension/valid/nested_tuple.ku
+---
+(<comprehension> (<comprehension> (<tuple> i, j) | [(<in> j J)]) | [(<in> i I)])
+(<comprehension> (<+> x, y) | [(<in> (<tuple> x, y) pairs)])

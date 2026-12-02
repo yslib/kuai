@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/comprehension/invalid/implicit_generator_argument.ku
+---
+[Error] 14..15: A generator mixed with other arguments must be parenthesized

@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/functions/invalid/unterminated_declaration.ku
+---
+[Error] 24..24: Expected '{' at beginning of block

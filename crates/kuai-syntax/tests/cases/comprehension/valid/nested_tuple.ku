@@ -1,0 +1,2 @@
+[[(i,j) | j in J] | i in I];
+[x+y | (x,y) in pairs];

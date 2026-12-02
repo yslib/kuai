@@ -1,0 +1,9 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/class/invalid/missing_field_type.ku
+---
+[Error] 20..21: Expected ':' after field name
+[Error] 36..36: Invalid token
+[Error] 36..36: Expected '}' at end of struct body
