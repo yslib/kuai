@@ -1,0 +1,1 @@
+[x | i in N, j in 0..i+1 step 2, let x = A[i,j], x > 0];

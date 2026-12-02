@@ -1,0 +1,11 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/functions/valid/declarations.ku
+---
+(<func> (<proto> plain ((<param> x: <i64>))) )
+(<func> [@extern((<str> "\"sys_print\""))] (<proto> print ((<param> value: (<type> Any)))) )
+(<func> (<proto> defined ()) (<block>
+  (<return> (<i64> 1))
+))
+(<call> print ((<i64> 1)))

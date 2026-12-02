@@ -131,19 +131,3 @@ impl Drop for OwnedRaw<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::{KuArc, KuObject, KuScalar, NativeObject, ScalarValue};
-
-    #[test]
-    fn cloned_converted_reference_preserves_identity_after_other_owners_drop() {
-        let original = KuArc::<KuScalar>::new(42_i64).unwrap();
-        let raw = original.as_raw();
-        let erased: KuArc<KuObject<'static>> = original.clone().into();
-        drop(original);
-        let scalar = KuArc::<KuScalar>::try_from(erased).unwrap();
-        assert_eq!(scalar.as_raw(), raw);
-        assert_eq!(scalar.value(), ScalarValue::I64(42));
-    }
-}

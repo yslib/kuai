@@ -242,7 +242,9 @@ impl<'source> Parser<'source> {
             match self.parse_argument() {
                 Ok(Argument::Positional(body)) if self.check(Token::Pipe) => {
                     if !args.is_empty() {
-                        self.report_error("A generator mixed with other arguments must be parenthesized");
+                        self.report_error(
+                            "A generator mixed with other arguments must be parenthesized",
+                        );
                     }
                     args.push(Argument::Positional(Expr::Generator(Box::new(
                         self.parse_qualified(body, start, Token::RParen),
@@ -698,7 +700,9 @@ impl<'source> Parser<'source> {
             }
             _ => {
                 let span = self.lexer.span();
-                self.report_error("Expected integer, dimension name or parenthesized dimension expression");
+                self.report_error(
+                    "Expected integer, dimension name or parenthesized dimension expression",
+                );
                 // The caller owns delimiters; leave them available for recovery.
                 if !matches!(
                     self.current_token,
@@ -1310,7 +1314,10 @@ impl<'source> Parser<'source> {
                 };
                 match pattern {
                     Some(pattern) if is_let => Qualifier::Let { pattern, value },
-                    Some(pattern) => Qualifier::Bind { pattern, source: value },
+                    Some(pattern) => Qualifier::Bind {
+                        pattern,
+                        source: value,
+                    },
                     None => {
                         self.report_error("Expected name or tuple of names in qualifier binding");
                         Qualifier::Error(begin..self.previous_end.max(begin))

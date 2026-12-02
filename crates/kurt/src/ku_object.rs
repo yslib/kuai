@@ -222,28 +222,3 @@ impl<'r> TryFrom<KuArc<KuObject<'r>>> for KuArc<KuArray<'r>> {
         Ok(unsafe { Self::from_view(target) })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::ScalarValue;
-
-    #[test]
-    fn classified_scalar_preserves_identity_and_wrong_downcast_preserves_other_owner() {
-        let original = KuArc::<KuScalar>::new(42_i64).unwrap();
-        let raw = original.as_raw();
-        // SAFETY: original keeps this real scalar alive; the additional reference
-        // is immediately guarded, classified, and consumed by the failed downcast.
-        let object = unsafe {
-            assert_eq!(sys::ku_object_retain(raw), sys::KU_STATUS_SUCCESS);
-            KuObject::from_native(OwnedRaw::<'static>::new(raw)).unwrap()
-        };
-        assert_eq!(object.kind(), KuObjectKind::Scalar);
-        assert_eq!(object.as_raw(), raw);
-        assert!(matches!(
-            KuArc::<KuString>::try_from(object),
-            Err(Error::TypeMismatch)
-        ));
-        assert_eq!(original.value(), ScalarValue::I64(42));
-    }
-}

@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/comprehension/valid/explicit_generator.ku
+---
+(<call> reduce (add, (<i64> 0), (<generator> x | [(<in> x X)])))

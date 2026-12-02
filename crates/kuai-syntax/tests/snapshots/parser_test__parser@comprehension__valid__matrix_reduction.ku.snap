@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/comprehension/valid/matrix_reduction.ku
+---
+(<comprehension> (<call> sum ((<generator> (<*> (<index> A [i, k]),
+(<index> B [k, j])) | [(<in> k K)]))) | [(<in> i I), (<in> j J)])

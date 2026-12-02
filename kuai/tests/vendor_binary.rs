@@ -49,25 +49,31 @@ fn cpu_builtin_operations_reject_invalid_arithmetic() {
     let mut runtime = Runtime::new(&mut input, &mut output, &mut error).with_vendor(Vendor::Cpu);
     for (source, expected) in [
         (
-            "return 9223372036854775807 + 1;",
+            include_str!("cases/arithmetic/addition_overflow.ku"),
             "integer arithmetic overflow",
         ),
         (
-            "return -9223372036854775808 / -1;",
+            include_str!("cases/arithmetic/division_overflow.ku"),
             "integer arithmetic overflow",
         ),
         (
-            "return -9223372036854775807 - 2;",
+            include_str!("cases/arithmetic/subtraction_overflow.ku"),
             "integer arithmetic overflow",
         ),
         (
-            "return 9223372036854775807 * 2;",
+            include_str!("cases/arithmetic/multiplication_overflow.ku"),
             "integer arithmetic overflow",
         ),
-        ("return 1 / 0;", "division by zero"),
-        ("return 1.0 / -0.0;", "division by zero"),
         (
-            "return 1 + 1.0;",
+            include_str!("cases/arithmetic/integer_division_by_zero.ku"),
+            "division by zero",
+        ),
+        (
+            include_str!("cases/arithmetic/float_division_by_zero.ku"),
+            "division by zero",
+        ),
+        (
+            include_str!("cases/arithmetic/mixed_operand_types.ku"),
             "type error: operation requires numbers of the same kind",
         ),
     ] {

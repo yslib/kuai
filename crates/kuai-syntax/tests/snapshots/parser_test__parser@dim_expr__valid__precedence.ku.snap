@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/dim_expr/valid/precedence.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [(<+> N, (<*> (<i64> 2),
+M)), (</> (<-> K, (<i64> 1)), (<i64> 2))])))) )

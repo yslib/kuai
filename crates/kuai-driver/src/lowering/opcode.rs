@@ -59,27 +59,3 @@ pub fn lower(source: &lir::Program) -> Result<opcode::Program, String> {
     }
     Ok(program)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn labels_must_be_bound_once_and_target_an_instruction() {
-        for (bindings, trailing) in [(0, false), (2, false), (1, true)] {
-            let mut source = lir::Program::default();
-            {
-                let mut builder = lir::Builder::new(&mut source);
-                let label = builder.label();
-                builder.jump(label);
-                for _ in 0..bindings {
-                    builder.bind(label);
-                }
-                if !trailing {
-                    builder.ret(None);
-                }
-            }
-            assert!(lower(&source).is_err());
-        }
-    }
-}

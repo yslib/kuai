@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/comprehension/invalid/literal_pattern.ku
+---
+[Error] 11..12: Expected name or tuple of names in qualifier binding

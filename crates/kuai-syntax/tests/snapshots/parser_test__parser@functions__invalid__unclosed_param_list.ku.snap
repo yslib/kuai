@@ -1,0 +1,10 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/functions/invalid/unclosed_param_list.ku
+---
+[Error] 10..11: Expected ':' after parameter name
+[Error] 14..15: Expected ':' after parameter name
+[Error] 37..37: Expected ')' at end of parameter list
+[Error] 37..37: Expected '{' at beginning of block

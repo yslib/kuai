@@ -1,0 +1,8 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 23
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/expression/valid/crlf_line_endings.ku
+---
+(<let> x = (<i64> 1))
+(<return> x)

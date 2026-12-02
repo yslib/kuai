@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+assertion_line: 19
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/comprehension/invalid/empty_qualifiers.ku
+---
+[Error] 5..6: A qualified expression requires at least one generator
