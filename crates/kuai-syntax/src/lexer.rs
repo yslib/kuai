@@ -1,4 +1,4 @@
-// src/lexer.rs
+use crate::operators::operator_table;
 use logos::Logos;
 
 fn line_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
@@ -10,10 +10,20 @@ fn line_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
     logos::Skip
 }
 
-#[derive(Logos, Debug, PartialEq, Clone)]
-// Skip whitespace and newlines; vector parsing uses bracket context, not line breaks.
-#[logos(skip r"[ \t\r\n\f]+")]
-pub enum Token {
+// Logos needs the complete enum at derive time. Append the operator spellings
+// to the ordinary tokens and delimiters declared below.
+macro_rules! define_tokens {
+    ({ $($ordinary:tt)* } $($operator:ident $symbol:literal $roles:tt)*) => {
+        #[derive(Logos, Debug, PartialEq, Clone)]
+        #[logos(skip r"[ \t\r\n\f]+")]
+        pub enum Token {
+            $($ordinary)*
+            $(#[token($symbol)] $operator,)*
+        }
+    };
+}
+
+operator_table!(define_tokens, {
     // ============================================
     // 1. Keywords
     // ============================================
@@ -116,9 +126,6 @@ pub enum Token {
     // ============================================
     // 5. Symbols & Operators
     // ============================================
-    #[token(".")]
-    Dot, // Start of member access or a swizzle.
-
     #[token("..")]
     DoubleDot, // range
 
@@ -131,9 +138,6 @@ pub enum Token {
     #[token(":")]
     Colon,
 
-    #[token("::")]
-    DoubleColon,
-
     #[token(";")]
     SemiColon,
 
@@ -144,12 +148,8 @@ pub enum Token {
     Arrow, // Function return type arrow.
 
     // Brackets
-    #[token("(")]
-    LParen,
     #[token(")")]
     RParen,
-    #[token("[")]
-    LBracket, // Tensor shape definition or indexing.
     #[token("]")]
     RBracket,
     #[token("{")]
@@ -157,34 +157,10 @@ pub enum Token {
     #[token("}")]
     RBrace,
 
-    // Arithmetic operators
-    #[token("+")]
-    Plus,
-    #[token("-")]
-    Minus,
-    #[token("*")]
-    Star,
-    #[token("/")]
-    Slash,
-
-    // Comparison operators
-    #[token("==")]
-    Eq,
-    #[token("!=")]
-    Ne,
-    #[token("<")]
-    Lt,
-    #[token("<=")]
-    Le,
-    #[token(">")]
-    Gt,
-    #[token(">=")]
-    Ge,
-
     // Comment handling (Logos ignores the matched text when the callback returns Skip).
     #[regex(r"//", line_comment)]
     Comment,
-}
+});
 
 pub fn check_balanced(source: &str) -> (bool, i32) {
     let lexer = Token::lexer(source);

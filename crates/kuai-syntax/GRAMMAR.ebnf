@@ -153,18 +153,8 @@ dim_atom        = INTEGER_LITERAL | IDENTIFIER | LPAREN, dim_expr, RPAREN ;
    Extent validity and name resolution belong to semantic analysis.
    Dim declaration bounds/initializers still use ordinary expressions. *)
 
-(* Expressions (Pratt Parser structure implied) *)
-(* Precedence (lowest to highest):
-   1. Assignment (=) - handled in statement grammar
-   2. Equality (==, !=) -> (1, 2)
-   3. Comparison (<, >, <=, >=) -> (3, 4)
-   4. Term (+, -) -> (5, 6)
-   5. Factor (*, /) -> (7, 8)
-   6. Prefix (-) -> 9
-   7. Call (()), Index ([]), Member (.), Namespace (::) -> (11, 12)
-   Binary operators are left associative. Logical operators are not implemented.
-*)
-
+(* Expressions. src/operators.rs defines the Pratt operator table.
+   The productions below are ordered from lowest to highest precedence. *)
 expr            = binary_expr ;
 
 (* Simplified view of expression hierarchy for EBNF *)

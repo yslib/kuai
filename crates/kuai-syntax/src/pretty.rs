@@ -135,18 +135,7 @@ impl Pretty for BinaryOp {
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        match self {
-            BinaryOp::Equal => alloc.text("<==>"),
-            BinaryOp::NotEqual => alloc.text("<!=>"),
-            BinaryOp::Less => alloc.text("<<>"),
-            BinaryOp::LessEqual => alloc.text("<<=>"),
-            BinaryOp::Greater => alloc.text("<>>"),
-            BinaryOp::GreaterEqual => alloc.text("<>=>"),
-            BinaryOp::Plus => alloc.text("<+>"),
-            BinaryOp::Minus => alloc.text("<->"),
-            BinaryOp::Star => alloc.text("<*>"),
-            BinaryOp::Slash => alloc.text("</>"),
-        }
+        alloc.text(self.pretty_label())
     }
 }
 
@@ -304,26 +293,18 @@ impl Pretty for DimExpr {
         match self {
             DimExpr::Int(value) => Literal::Int(*value).to_doc(alloc, ctx),
             DimExpr::Name(name) => name.to_doc(alloc, ctx),
-            DimExpr::Binary { left, op, right } => {
-                let op = match op {
-                    DimBinaryOp::Add => BinaryOp::Plus,
-                    DimBinaryOp::Sub => BinaryOp::Minus,
-                    DimBinaryOp::Mul => BinaryOp::Star,
-                    DimBinaryOp::Div => BinaryOp::Slash,
-                };
-                alloc
-                    .text("(")
-                    .append(op.to_doc(alloc, ctx))
-                    .append(alloc.space())
-                    .append(
-                        left.to_doc(alloc, ctx)
-                            .append(alloc.text(","))
-                            .append(alloc.softline())
-                            .append(right.to_doc(alloc, ctx)),
-                    )
-                    .append(alloc.text(")"))
-                    .group()
-            }
+            DimExpr::Binary { left, op, right } => alloc
+                .text("(")
+                .append(op.binary().to_doc(alloc, ctx))
+                .append(alloc.space())
+                .append(
+                    left.to_doc(alloc, ctx)
+                        .append(alloc.text(","))
+                        .append(alloc.softline())
+                        .append(right.to_doc(alloc, ctx)),
+                )
+                .append(alloc.text(")"))
+                .group(),
             DimExpr::Error(_) => alloc.text("<error>"),
         }
     }

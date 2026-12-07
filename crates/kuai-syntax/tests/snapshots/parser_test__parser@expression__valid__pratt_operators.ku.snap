@@ -1,0 +1,12 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/expression/valid/pratt_operators.ku
+---
+(<!=> (<==> a, b), (<<> c, (<+> d, (<*> e, f))))
+(<>=> (<>> (<<=> a, b), c), d)
+(<-> (<+> (<-> a, b), c), d)
+(</> (<*> (</> a, b), c), d)
+(<*> (<negate> (<dot> (<index> (<call> (<call> (<::> foo, bar) <<f32>> (x)) (y)) [i]), field)),
+(<negate> z))
+[(<i64> -1), (<negate> (<negate> x)), (<f64> -1.5), (<i64> -9223372036854775808), (<negate> (<i64> -9223372036854775808))]

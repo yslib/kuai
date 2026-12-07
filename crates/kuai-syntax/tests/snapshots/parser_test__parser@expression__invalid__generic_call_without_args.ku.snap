@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/expression/invalid/generic_call_without_args.ku
+---
+[Error] 10..11: Expected '(' after generic arguments
+[Error] 12..12: Expected ';' at end of expression statement
