@@ -3,6 +3,7 @@ use crate::diagnostic::Severity;
 use crate::diagnostic::{CompileResult, Diagnostic};
 use crate::lexer::Token;
 use crate::name::Interner;
+use crate::operators::{self, Prefix, Tail};
 use logos::{Lexer, Logos};
 
 pub trait FromToken {
@@ -215,7 +216,7 @@ impl<'source> Parser<'source> {
                     let attr = self.parse_attribute();
                     return Ok(Argument::Attribute(attr));
                 }
-                let value = self.parse_expr(0);
+                let value = self.parse_expr();
                 return Ok(Argument::Named { name, value });
             }
         }
@@ -224,19 +225,16 @@ impl<'source> Parser<'source> {
             let attr = self.parse_attribute();
             return Ok(Argument::Attribute(attr));
         }
-        let expr = self.parse_expr(0);
+        let expr = self.parse_expr();
         if let Expr::Error { .. } = expr {
             return Err(());
         }
         Ok(Argument::Positional(expr))
     }
 
-    //
-    fn parse_argument_list(&mut self) -> Vec<Argument> {
+    // The caller consumed the opening parenthesis.
+    fn parse_arguments_after_open(&mut self) -> Vec<Argument> {
         let mut args = Vec::new();
-        if !self.expect(Token::LParen, "Expected '(' at begin of argument list") {
-            return args;
-        }
         while !self.check(Token::RParen) && self.current_token.is_some() {
             let start = self.lexer.span().start;
             match self.parse_argument() {
@@ -279,7 +277,8 @@ impl<'source> Parser<'source> {
         let name = self.current_slice[1..].to_string();
         self.advance();
         let args = if self.check(Token::LParen) {
-            self.parse_argument_list()
+            self.advance();
+            self.parse_arguments_after_open()
         } else {
             Vec::new()
         };
@@ -333,13 +332,13 @@ impl<'source> Parser<'source> {
             // parse bound
             if self.check(Token::Colon) {
                 self.advance();
-                bound = Some(self.parse_expr(0));
+                bound = Some(self.parse_expr());
             }
 
             // assign value
             if self.check(Token::Assign) {
                 self.advance();
-                value = Some(self.parse_expr(0));
+                value = Some(self.parse_expr());
             }
 
             decls.push(DimDecl {
@@ -387,7 +386,7 @@ impl<'source> Parser<'source> {
                     };
                     let init = if p.check(Token::Assign) {
                         p.advance();
-                        Some(p.parse_expr(0))
+                        Some(p.parse_expr())
                     } else {
                         None
                     };
@@ -462,7 +461,7 @@ impl<'source> Parser<'source> {
                 Some(Token::KwIf) => p.parse_if(attrs),
                 Some(Token::KwReturn) => {
                     p.advance();
-                    let expr = p.parse_expr(0); // 0 is the lowest precedence.
+                    let expr = p.parse_expr();
                     if !p.expect(Token::SemiColon, "Expected ';' at end of return statement") {
                         p.synchronize();
                         Stmt {
@@ -481,10 +480,10 @@ impl<'source> Parser<'source> {
                     }
                 }
                 _ => {
-                    let expr = p.parse_expr(0);
+                    let expr = p.parse_expr();
                     let stmt_impl = if p.check(Token::Assign) {
                         p.advance();
-                        let value = p.parse_expr(0);
+                        let value = p.parse_expr();
                         StmtImpl::Assignment {
                             target: expr,
                             value,
@@ -714,14 +713,9 @@ impl<'source> Parser<'source> {
             }
         };
 
-        loop {
-            let (op, l_bp, r_bp) = match self.current_token {
-                Some(Token::Plus) => (DimBinaryOp::Add, 1, 2),
-                Some(Token::Minus) => (DimBinaryOp::Sub, 1, 2),
-                Some(Token::Star) => (DimBinaryOp::Mul, 3, 4),
-                Some(Token::Slash) => (DimBinaryOp::Div, 3, 4),
-                _ => break,
-            };
+        while let Some((l_bp, op, r_bp)) =
+            self.current_token.as_ref().and_then(operators::dim_infix)
+        {
             if l_bp < min_bp {
                 break;
             }
@@ -819,15 +813,15 @@ impl<'source> Parser<'source> {
             self.synchronize();
         }
         let range_start_span = self.lexer.span().start;
-        let start_expr = self.parse_expr(0);
+        let start_expr = self.parse_expr();
         if !self.expect(Token::DoubleDot, "Expected '..' in for range") {
             self.synchronize();
         }
-        let end_expr = self.parse_expr(0);
+        let end_expr = self.parse_expr();
         let range_end_span = self.lexer.span().end;
         let step_expr = if self.check(Token::KwStep) {
             self.advance();
-            Some(self.parse_expr(0))
+            Some(self.parse_expr())
         } else {
             None
         };
@@ -857,7 +851,7 @@ impl<'source> Parser<'source> {
         if !self.expect(Token::KwIf, "Expected 'if'") {
             self.synchronize();
         }
-        let condition = self.parse_expr(0);
+        let condition = self.parse_expr();
         let then_branch = self.parse_block();
         let else_branch = if self.check(Token::KwElse) {
             self.advance();
@@ -1028,18 +1022,6 @@ impl<'source> Parser<'source> {
         }
     }
 
-    // --- Expression parsing (the core of the Pratt parser) ---
-    fn infix_binding_power(&self, op: &BinaryOp) -> (u8, u8) {
-        match op {
-            BinaryOp::Equal | BinaryOp::NotEqual => (1, 2),
-            BinaryOp::Less | BinaryOp::LessEqual | BinaryOp::Greater | BinaryOp::GreaterEqual => {
-                (3, 4)
-            }
-            BinaryOp::Plus | BinaryOp::Minus => (5, 6),
-            BinaryOp::Star | BinaryOp::Slash => (7, 8),
-        }
-    }
-
     fn parse_numeric_literal(&mut self) -> Expr {
         let literal = match self.current_token {
             Some(Token::IntegerLiteral) => self.current_slice.parse::<i64>().ok().map(Literal::Int),
@@ -1062,196 +1044,132 @@ impl<'source> Parser<'source> {
         expr
     }
 
-    // binding_power: how tightly the current operator binds.
-    fn parse_expr(&mut self, min_bp: u8) -> Expr {
-        // 1. Prefix handling: literals, variables, (, [
-        let mut left = match self.current_token {
+    fn parse_expr(&mut self) -> Expr {
+        self.parse_expr_bp(0)
+    }
+
+    fn parse_expr_bp(&mut self, min_bp: u8) -> Expr {
+        let Some(mut left) = self.parse_operand() else {
+            self.report_error(&format!(
+                "Unexpected token in expression: {:?}",
+                self.current_token
+            ));
+            let span = self.lexer.span();
+            self.advance();
+            return Expr::Error(span);
+        };
+
+        while let Some((left_bp, action)) = self.current_token.as_ref().and_then(operators::tail) {
+            if left_bp < min_bp {
+                break;
+            }
+            self.advance();
+            left = match action {
+                Tail::Binary { op, right_bp } => Expr::Binary {
+                    left: Box::new(left),
+                    op,
+                    right: Box::new(self.parse_expr_bp(right_bp)),
+                },
+                Tail::Member => Expr::MemberAccess {
+                    target: Box::new(left),
+                    member: self.parse_identifier(),
+                },
+                Tail::Index => self.parse_index_after_open(left),
+                Tail::Call => self.parse_call_after_open(left, Vec::new()),
+                Tail::Qualified => {
+                    if self.check(Token::Lt) {
+                        let generics = self.parse_generic_argument_list();
+                        if !self.expect(Token::LParen, "Expected '(' after generic arguments") {
+                            let span = self.lexer.span();
+                            if self.current_token.is_some() {
+                                self.advance();
+                            }
+                            return Expr::Error(span);
+                        }
+                        self.parse_call_after_open(left, generics)
+                    } else {
+                        Expr::NamespaceAccess {
+                            namespace: Box::new(left),
+                            member: self.parse_identifier(),
+                        }
+                    }
+                }
+            };
+        }
+        left
+    }
+
+    fn parse_call_after_open(&mut self, func: Expr, generics: Vec<TypeExpr>) -> Expr {
+        Expr::Call {
+            func: Box::new(func),
+            generics,
+            args: self.parse_arguments_after_open(),
+        }
+    }
+
+    fn parse_operand(&mut self) -> Option<Expr> {
+        if let Some((op, right_bp)) = self.current_token.as_ref().and_then(operators::prefix) {
+            self.advance();
+            return Some(match op {
+                Prefix::Negate => self.parse_negation(right_bp),
+            });
+        }
+
+        Some(match self.current_token {
             Some(Token::IntegerLiteral | Token::FloatLiteral) => self.parse_numeric_literal(),
             Some(Token::KwTrue | Token::KwFalse) => {
                 let value = self.check(Token::KwTrue);
                 self.advance();
                 Expr::Literal(Literal::Bool(value))
             }
-            Some(Token::Minus) => {
-                self.advance();
-                // The magnitude of i64::MIN cannot be parsed as a positive i64.
-                if self.check(Token::IntegerLiteral) && self.current_slice == "9223372036854775808"
-                {
-                    self.advance();
-                    Expr::Literal(Literal::Int(i64::MIN))
-                } else {
-                    let operand = self.parse_expr(9);
-                    match operand {
-                        Expr::Literal(Literal::Int(value)) if value != i64::MIN => {
-                            Expr::Literal(Literal::Int(-value))
-                        }
-                        Expr::Literal(Literal::Float(value)) => {
-                            Expr::Literal(Literal::Float(-value))
-                        }
-                        operand => Expr::Negate(Box::new(operand)),
-                    }
-                }
-            }
-            Some(Token::Identifier) => {
-                let ident = self.parse_identifier();
-                Expr::Variable(ident)
-            }
+            Some(Token::Identifier) => Expr::Variable(self.parse_identifier()),
             Some(Token::StringLiteral) => {
                 let val = self.current_slice.to_string();
                 self.advance();
                 Expr::Literal(Literal::String(val))
             }
             Some(Token::LBracket) => self.parse_array_literal(),
-            Some(Token::LParen) => {
-                self.advance(); // consume '('
-                let start = self.lexer.span().start;
-                let expr = self.parse_expr(0);
-                let expr = if self.check(Token::Pipe) {
-                    Expr::Generator(Box::new(self.parse_qualified(expr, start, Token::RParen)))
-                } else if self.check(Token::Comma) {
-                    let mut items = vec![expr];
-                    while self.check(Token::Comma) {
-                        self.advance();
-                        if self.check(Token::RParen) {
-                            break;
-                        }
-                        items.push(self.parse_expr(0));
-                    }
-                    Expr::Tuple(items)
-                } else {
-                    expr
-                };
-                self.expect(Token::RParen, "Expected ')' after expression");
-                expr
-            }
-            _ => {
-                self.report_error(&format!(
-                    "Unexpected token in expression: {:?}",
-                    self.current_token
-                ));
-                let span = self.lexer.span();
-                // Consume the unexpected token to avoid infinite loop
-                self.advance();
-                return Expr::Error(span);
-            }
-        };
+            Some(Token::LParen) => self.parse_parenthesized_expr(),
+            _ => return None,
+        })
+    }
 
-        // 2. Infix / postfix handling: +, *, ., [, (
-        loop {
-            let op = match self.current_token {
-                Some(Token::Plus) => BinaryOp::Plus,
-                Some(Token::Star) => BinaryOp::Star,
-                Some(Token::Minus) => BinaryOp::Minus,
-                Some(Token::Slash) => BinaryOp::Slash,
-                Some(Token::Eq) => BinaryOp::Equal,
-                Some(Token::Ne) => BinaryOp::NotEqual,
-                Some(Token::Lt) => BinaryOp::Less,
-                Some(Token::Le) => BinaryOp::LessEqual,
-                Some(Token::Gt) => BinaryOp::Greater,
-                Some(Token::Ge) => BinaryOp::GreaterEqual,
-                Some(Token::Dot) => {
-                    // Member/swizzle access
-                    self.advance();
-                    let member = self.parse_identifier();
-                    left = Expr::MemberAccess {
-                        target: Box::new(left),
-                        member,
-                    };
-                    continue;
-                }
-                Some(Token::DoubleColon) => {
-                    // turbo-fish style generic call: function::<T1, T2>(args...)
-                    let (l_bp, _) = (11, 12);
-                    if l_bp < min_bp {
-                        break;
-                    }
-                    self.advance(); // consume '::'
-
-                    // foo::
-                    if self.check(Token::Lt) {
-                        // '<' begin, turbo-fish generic
-                        // generic parm list
-                        let generics = self.parse_generic_argument_list();
-                        if self.check(Token::LParen) {
-                            let args = self.parse_argument_list();
-                            left = Expr::Call {
-                                func: Box::new(left),
-                                generics,
-                                args,
-                            };
-                        } else {
-                            // TODO:: maybe foo::<T1, T2> is also valid grammar?
-                            // for example, it refer to a function pointer or so.
-                            // But for simplicity, we don't support it now.
-                            self.report_error("Expected '(' after generic arguments");
-                            let span = self.lexer.span();
-                            // Consume the unexpected token to avoid infinite loop
-                            if self.current_token.is_some() {
-                                self.advance();
-                            }
-                            return Expr::Error(span);
-                        }
-                        continue;
-                    } else {
-                        // namespace access like foo::current
-                        let ident = self.parse_identifier();
-                        left = Expr::NamespaceAccess {
-                            namespace: Box::new(left),
-                            member: ident,
-                        };
-                        continue;
-                    }
-                }
-                Some(Token::LParen) => {
-                    // func call: function(args...)
-                    //
-                    let (l_bp, _) = (11, 12);
-
-                    if l_bp < min_bp {
-                        break;
-                    }
-
-                    let args = self.parse_argument_list();
-                    left = Expr::Call {
-                        func: Box::new(left),
-                        generics: Vec::new(),
-                        args,
-                    };
-                    continue;
-                }
-                Some(Token::LBracket) => {
-                    // Indexing/Einsum: variable[i, j]
-                    // Unlike parse_array above, the [ here follows an expression.
-                    left = self.parse_index_access(left);
-                    continue;
-                }
-                // Some(Token::Assign) => BinaryOp::Assign, // Assignment as an expression
-                _ => break, // Stop at a token that cannot be handled here.
-            };
-
-            // Get the operator's precedence (binding power).
-            let (l_bp, r_bp) = self.infix_binding_power(&op);
-
-            // Stop if the new operator has lower precedence, finishing the current context first.
-            if l_bp < min_bp {
-                break;
-            }
-
-            // Consume the operator.
-            if !matches!(self.current_token, Some(Token::Dot) | Some(Token::LBracket)) {
-                self.advance();
-            }
-
-            // Recursively parse the right-hand side.
-            let right = self.parse_expr(r_bp);
-            left = Expr::Binary {
-                left: Box::new(left),
-                op,
-                right: Box::new(right),
-            };
+    fn parse_negation(&mut self, right_bp: u8) -> Expr {
+        // The magnitude of i64::MIN cannot be parsed as a positive i64.
+        if self.check(Token::IntegerLiteral) && self.current_slice == "9223372036854775808" {
+            self.advance();
+            return Expr::Literal(Literal::Int(i64::MIN));
         }
+        match self.parse_expr_bp(right_bp) {
+            Expr::Literal(Literal::Int(value)) if value != i64::MIN => {
+                Expr::Literal(Literal::Int(-value))
+            }
+            Expr::Literal(Literal::Float(value)) => Expr::Literal(Literal::Float(-value)),
+            operand => Expr::Negate(Box::new(operand)),
+        }
+    }
 
-        left
+    fn parse_parenthesized_expr(&mut self) -> Expr {
+        self.advance();
+        let start = self.lexer.span().start;
+        let expr = self.parse_expr();
+        let expr = if self.check(Token::Pipe) {
+            Expr::Generator(Box::new(self.parse_qualified(expr, start, Token::RParen)))
+        } else if self.check(Token::Comma) {
+            let mut items = vec![expr];
+            while self.check(Token::Comma) {
+                self.advance();
+                if self.check(Token::RParen) {
+                    break;
+                }
+                items.push(self.parse_expr());
+            }
+            Expr::Tuple(items)
+        } else {
+            expr
+        };
+        self.expect(Token::RParen, "Expected ')' after expression");
+        expr
     }
 
     // Convert only names and tuples of names into binding patterns.
@@ -1271,15 +1189,15 @@ impl<'source> Parser<'source> {
     // expression precedence or the existing for-loop grammar.
     fn parse_generator_source(&mut self) -> Expr {
         let start = self.lexer.span().start;
-        let first = self.parse_expr(0);
+        let first = self.parse_expr();
         if !self.check(Token::DoubleDot) {
             return first;
         }
         self.advance();
-        let end = self.parse_expr(0);
+        let end = self.parse_expr();
         let step = if self.check(Token::KwStep) {
             self.advance();
-            Some(self.parse_expr(0))
+            Some(self.parse_expr())
         } else {
             None
         };
@@ -1301,12 +1219,12 @@ impl<'source> Parser<'source> {
             if is_let {
                 self.advance();
             }
-            let head = self.parse_expr(0);
+            let head = self.parse_expr();
             let qualifier = if is_let || self.check(Token::KwIn) {
                 let pattern = Self::binding_pattern(head);
                 let value = if is_let {
                     self.expect(Token::Assign, "Expected '=' in qualifier binding");
-                    self.parse_expr(0)
+                    self.parse_expr()
                 } else {
                     self.advance();
                     has_generator = true;
@@ -1354,7 +1272,7 @@ impl<'source> Parser<'source> {
                 rows.push(Vec::new());
                 continue;
             }
-            let expr = self.parse_expr(0);
+            let expr = self.parse_expr();
             if self.check(Token::Pipe) {
                 if rows.len() != 1 || !rows[0].is_empty() {
                     self.report_error("A comprehension must have exactly one body expression");
@@ -1375,11 +1293,10 @@ impl<'source> Parser<'source> {
         }
     }
 
-    fn parse_index_access(&mut self, target: Expr) -> Expr {
-        self.expect(Token::LBracket, "Expected '[' for index access");
+    fn parse_index_after_open(&mut self, target: Expr) -> Expr {
         let mut indices = Vec::new();
         while !self.check(Token::RBracket) && self.current_token.is_some() {
-            let expr = self.parse_expr(0);
+            let expr = self.parse_expr();
             indices.push(expr);
             if self.check(Token::Comma) {
                 self.advance();

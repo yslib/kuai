@@ -1,4 +1,6 @@
 use crate::name::NameId;
+pub use crate::operators::{BinaryOp, DimBinaryOp};
+
 pub type Span = std::ops::Range<usize>;
 pub const ERROR_IDENT_NAME: &str = "<error_ident>";
 
@@ -174,14 +176,6 @@ pub enum DimExpr {
     Error(Span),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DimBinaryOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct FuncProto {
     pub name: Ident,
@@ -314,18 +308,4 @@ pub enum Literal {
     Float(f64),
     Int(i64),
     String(String),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum BinaryOp {
-    Equal,
-    NotEqual,
-    Less,
-    LessEqual,
-    Greater,
-    GreaterEqual,
-    Plus,
-    Minus,
-    Star,
-    Slash,
 }
