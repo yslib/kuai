@@ -92,7 +92,7 @@ impl<'io> Runtime<'io> {
         }
     }
 
-    /// Select a vendor to initialize on the first execution with binary operations.
+    /// Select a vendor to initialize when a program first needs its builtins.
     /// The runtime keeps that instance alive. Kurt allows one live instance per vendor.
     pub fn with_vendor(mut self, vendor: Vendor) -> Self {
         self.compute = Some(Compute {

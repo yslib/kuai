@@ -14,16 +14,28 @@ fn run(case: &str) -> Output {
         .unwrap()
 }
 
-fn compilation_errors(case: &str) -> String {
+fn cli_error(case: &str) -> String {
     let output = run(case);
     assert!(!output.status.success(), "{case} unexpectedly ran");
     assert!(output.stdout.is_empty(), "{case} wrote to stdout");
     String::from_utf8(output.stderr).unwrap()
 }
 
+fn cli_stdout(case: &str) -> String {
+    let output = run(case);
+    assert!(
+        output.status.success(),
+        "{case}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .replace("\r\n", "\n")
+}
+
 #[test]
 fn cli_renders_undefined_name_at_the_source_location() {
-    let stderr = compilation_errors("diagnostics/undefined_name.ku");
+    let stderr = cli_error("diagnostics/undefined_name.ku");
     assert!(stderr.contains("undefined variable 'missing'"), "{stderr}");
     assert!(stderr.contains("return missing;"), "{stderr}");
     assert!(stderr.contains("Here"), "{stderr}");
@@ -31,7 +43,7 @@ fn cli_renders_undefined_name_at_the_source_location() {
 
 #[test]
 fn cli_renders_an_error_at_end_of_input() {
-    let stderr = compilation_errors("diagnostics/end_of_input.ku");
+    let stderr = cli_error("diagnostics/end_of_input.ku");
     assert!(
         stderr.contains("Expected ';' at end of return statement"),
         "{stderr}"
@@ -42,7 +54,7 @@ fn cli_renders_an_error_at_end_of_input() {
 
 #[test]
 fn cli_renders_both_declarations() {
-    let stderr = compilation_errors("diagnostics/duplicate_declaration.ku");
+    let stderr = cli_error("diagnostics/duplicate_declaration.ku");
     for expected in [
         "duplicate declaration 'x'",
         "let x = 1;",
@@ -55,16 +67,47 @@ fn cli_renders_both_declarations() {
 
 #[test]
 fn cli_compiles_and_executes_local_assignments_and_control_flow() {
-    let output = run("control_flow.ku");
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(cli_stdout("control_flow.ku"), "4\n9\n");
+}
+
+#[cfg(feature = "cpu")]
+#[test]
+fn cli_runs_unary_builtins_without_binary_operations() {
     assert_eq!(
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .replace("\r\n", "\n"),
-        "4\n9\n"
+        cli_stdout("vendor_unary.ku"),
+        include_str!("cases/vendor_unary.stdout").replace("\r\n", "\n")
     );
+}
+
+#[cfg(feature = "cpu")]
+#[test]
+fn cli_combines_aliased_unary_functions_with_binary_operations() {
+    assert_eq!(cli_stdout("arithmetic/unary_alias.ku"), "3.5\n");
+}
+
+#[test]
+fn cli_rejects_invalid_externals_before_printing() {
+    let stderr = cli_error("diagnostics/unary_signature.ku");
+    assert!(
+        stderr.contains("sqrt expects (Any)") && stderr.contains("f64"),
+        "{stderr}"
+    );
+    let stderr = cli_error("diagnostics/unknown_extern.ku");
+    assert!(stderr.contains("unknown external symbol 'add'"), "{stderr}");
+}
+
+#[cfg(feature = "cpu")]
+#[test]
+fn cli_rejects_unsupported_unary_arguments() {
+    let stderr = cli_error("arithmetic/unary_invalid_input.ku");
+    assert!(stderr.contains("invalid argument for 'sqrt'"), "{stderr}");
+    let stderr = cli_error("arithmetic/unary_bool_abs.ku");
+    assert!(stderr.contains("invalid argument for 'abs'"), "{stderr}");
+}
+
+#[cfg(not(any(feature = "cpu", feature = "cuda")))]
+#[test]
+fn cli_reports_missing_vendor_for_unary_functions() {
+    let stderr = cli_error("vendor_unary.ku");
+    assert!(stderr.contains("'abs' requires a vendor"), "{stderr}");
 }

@@ -3,6 +3,7 @@
 mod binary;
 mod native;
 pub mod runtime;
+mod vendor;
 
 use kuai_ir::storage::Idx;
 use runtime::Runtime;
@@ -28,12 +29,6 @@ impl std::error::Error for RuntimeError {}
 /// Bind externals and configured vendor builtins before executing with fresh registers.
 /// Binding failures are reported at pc zero, before any instruction executes.
 pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, RuntimeError> {
-    let functions = program
-        .functions
-        .iter()
-        .map(native::bind)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|cause| error(0, cause))?;
     let mut binary_ops = program
         .instructions
         .iter()
@@ -42,16 +37,24 @@ pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, Ru
             _ => None,
         })
         .peekable();
-    let instance = if binary_ops.peek().is_some() {
+    let needs_vendor =
+        native::validate(program.functions.iter()).map_err(|cause| error(0, cause))?;
+    let instance = if needs_vendor || binary_ops.peek().is_some() {
         runtime
             .compute_instance()
             .map_err(|cause| error(0, cause))?
     } else {
         None
     };
+    let functions = program
+        .functions
+        .iter()
+        .map(|declaration| native::bind(declaration, instance.as_ref()))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|cause| error(0, cause))?;
     let mut builtins = instance
         .as_ref()
-        .map(|instance| binary::Builtins::bind(instance, binary_ops))
+        .map(|instance| vendor::Builtins::bind(instance, binary_ops))
         .transpose()
         .map_err(|cause| error(0, cause))?;
     let mut registers = vec![None; program.register_count];
@@ -105,7 +108,7 @@ fn execute_operation(
     pc: usize,
     runtime: &mut Runtime<'_>,
     functions: &[native::BoundFunction<'_>],
-    builtins: Option<&mut binary::Builtins<'_>>,
+    builtins: Option<&mut vendor::Builtins<'_>>,
 ) -> Result<(), RuntimeError> {
     match operation {
         Operation::Constant { dst, value } => write(registers, *dst, value.clone(), pc),
@@ -154,7 +157,7 @@ fn execute_operation(
                 .map(|arg| read(registers, *arg, pc).cloned())
                 .collect::<Result<Vec<_>, _>>()?;
             let result = function
-                .call(runtime, &args)
+                .call(runtime, &args, builtins)
                 .map_err(|cause| error(pc, cause))?;
             write(registers, *dst, result, pc)
         }

@@ -1,83 +1,7 @@
-//! Bind vendor scalar operations and adapt them to the script's value rules.
+//! Adapt binary operations to the script's value rules.
+use crate::vendor::{Builtins, decode, symbol};
 use kuai_ir::{BinaryOp, Value};
-use kurt::{
-    KuArc, KuCCall, KuFrameContext, KuInstance, KuObject, KuScalar, PrimitiveType, ScalarValue,
-};
-use std::collections::{HashMap, hash_map::Entry};
-
-pub(crate) struct Builtins<'i> {
-    functions: HashMap<BinaryOp, KuCCall<'i>>,
-    context: KuFrameContext<'i>,
-}
-
-impl<'i> Builtins<'i> {
-    pub(crate) fn bind(
-        instance: &'i KuInstance,
-        operations: impl Iterator<Item = BinaryOp>,
-    ) -> Result<Self, String> {
-        let mut functions = HashMap::new();
-        for op in operations {
-            if let Entry::Vacant(slot) = functions.entry(op) {
-                let name = symbol(op);
-                slot.insert(
-                    instance.builtin(name).map_err(|cause| {
-                        format!("could not bind binary builtin '{name}': {cause}")
-                    })?,
-                );
-            }
-        }
-        let context = instance
-            .default_device()
-            .frame_context()
-            .map_err(|cause| format!("could not create binary builtin context: {cause}"))?;
-        Ok(Self { functions, context })
-    }
-
-    fn call(
-        &mut self,
-        op: BinaryOp,
-        left: ScalarValue,
-        right: ScalarValue,
-    ) -> Result<ScalarValue, String> {
-        let mut invoke = || -> kurt::Result<ScalarValue> {
-            let left: KuArc<KuObject<'_>> = KuArc::<KuScalar>::new(left)?.into();
-            let right: KuArc<KuObject<'_>> = KuArc::<KuScalar>::new(right)?.into();
-            // SAFETY: the bound symbol matches a built-in scalar binary operation. Both
-            // arguments are initialized same-kind scalars, and checks in execute exclude
-            // integer overflow and invalid division. These builtins read their inputs
-            // synchronously and return a newly allocated scalar from the same instance.
-            let outputs = unsafe {
-                self.functions[&op].call_unchecked(
-                    &mut self.context,
-                    &[Some(&left), Some(&right)],
-                    &[],
-                )
-            }?;
-            let [Some(output)] =
-                <[_; 1]>::try_from(outputs).map_err(|_| kurt::Error::TypeMismatch)?
-            else {
-                return Err(kurt::Error::TypeMismatch);
-            };
-            Ok(KuArc::<KuScalar>::try_from(output)?.value())
-        };
-        invoke().map_err(|cause| format!("binary builtin '{}' failed: {cause}", symbol(op)))
-    }
-}
-
-fn symbol(op: BinaryOp) -> &'static str {
-    match op {
-        BinaryOp::Add => "add",
-        BinaryOp::Subtract => "sub",
-        BinaryOp::Multiply => "mul",
-        BinaryOp::Divide => "div",
-        BinaryOp::Equal => "eq",
-        BinaryOp::NotEqual => "ne",
-        BinaryOp::Less => "lt",
-        BinaryOp::LessEqual => "le",
-        BinaryOp::Greater => "gt",
-        BinaryOp::GreaterEqual => "ge",
-    }
-}
+use kurt::{PrimitiveType, ScalarValue};
 
 pub(crate) fn execute(
     op: BinaryOp,
@@ -106,7 +30,7 @@ pub(crate) fn execute(
                 && *left != i64::MIN
                 && *right != i64::MIN
             {
-                let mut result = builtins.call(op, (*left).into(), (*right).into())?;
+                let mut result = builtins.call_binary(op, (*left).into(), (*right).into())?;
                 if let ScalarValue::I64(quotient) = result
                     && op == BinaryOp::Divide
                 {
@@ -119,7 +43,7 @@ pub(crate) fn execute(
                 } else {
                     PrimitiveType::Boolean
                 };
-                return decode(op, result, expected);
+                return decode(symbol(op), result, expected);
             }
             if let Some(value) = checked {
                 Ok(Value::Int(value))
@@ -137,13 +61,13 @@ pub(crate) fn execute(
                 && *right != f64::MIN
                 && (arithmetic || (!left.is_nan() && !right.is_nan()))
             {
-                let result = builtins.call(op, (*left).into(), (*right).into())?;
+                let result = builtins.call_binary(op, (*left).into(), (*right).into())?;
                 let expected = if arithmetic {
                     PrimitiveType::F64
                 } else {
                     PrimitiveType::Boolean
                 };
-                return decode(op, result, expected);
+                return decode(symbol(op), result, expected);
             }
             Ok(match op {
                 BinaryOp::Add => Value::Float(left + right),
@@ -155,8 +79,8 @@ pub(crate) fn execute(
         }
         (Value::Bool(left), Value::Bool(right)) if equality => {
             if let Some(builtins) = builtins {
-                let result = builtins.call(op, (*left).into(), (*right).into())?;
-                decode(op, result, PrimitiveType::Boolean)
+                let result = builtins.call_binary(op, (*left).into(), (*right).into())?;
+                decode(symbol(op), result, PrimitiveType::Boolean)
             } else {
                 Ok(Value::Bool(compare(op, *left, *right)))
             }
@@ -164,23 +88,6 @@ pub(crate) fn execute(
         _ if equality => Ok(Value::Bool((left == right) == (op == BinaryOp::Equal))),
         _ => Err(type_error(equality)),
     }
-}
-
-fn decode(op: BinaryOp, value: ScalarValue, expected: PrimitiveType) -> Result<Value, String> {
-    match (value, expected) {
-        (ScalarValue::I64(value), PrimitiveType::I64) => return Ok(Value::Int(value)),
-        (ScalarValue::F64(value), PrimitiveType::F64) => return Ok(Value::Float(value)),
-        (ScalarValue::Boolean(value), PrimitiveType::Boolean) => {
-            if let Some(value) = value.value() {
-                return Ok(Value::Bool(value));
-            }
-        }
-        _ => {}
-    }
-    Err(format!(
-        "binary builtin '{}' returned an unexpected scalar",
-        symbol(op)
-    ))
 }
 
 fn checked_integer(op: BinaryOp, left: i64, right: i64) -> Result<i64, String> {

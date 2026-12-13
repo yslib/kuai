@@ -1,24 +1,53 @@
-//! Bind program declarations to host implementations once, before execution.
+//! Bind external declarations to host functions or vendor builtins before execution.
 use crate::runtime::Runtime;
+use crate::vendor::{Builtins, Unary};
 use kuai_ir::Value;
 use kuai_ir::function::{ExternalFunction, ValueType};
+use kurt::KuInstance;
 
 type NativeFn = fn(&mut Runtime<'_>, &[Value]) -> Result<Value, String>;
 
 pub(crate) struct BoundFunction<'a> {
     declaration: &'a ExternalFunction,
-    target: NativeFn,
+    target: Target<'a>,
 }
 
-pub(crate) fn bind(declaration: &ExternalFunction) -> Result<BoundFunction<'_>, String> {
-    let target: NativeFn = match declaration.symbol.as_str() {
-        "sys_print" => {
-            if declaration.parameters != [ValueType::Any] || declaration.result != ValueType::Unit {
-                return Err("external signature mismatch: sys_print expects (Any) -> Unit".into());
+enum Target<'a> {
+    Host(NativeFn),
+    Vendor(Unary<'a>),
+}
+
+/// Check every signature before acquiring the vendor's single live instance.
+/// Returns whether any declaration needs that instance.
+pub(crate) fn validate<'a>(
+    declarations: impl Iterator<Item = &'a ExternalFunction>,
+) -> Result<bool, String> {
+    let mut needs_vendor = false;
+    for declaration in declarations {
+        let name = declaration.symbol.as_str();
+        let (result, label) = match name {
+            "sys_print" => (ValueType::Unit, "Unit"),
+            _ => {
+                needs_vendor = true;
+                Unary::signature(name)?
             }
-            print
+        };
+        if declaration.parameters != [ValueType::Any] || declaration.result != result {
+            return Err(format!(
+                "external signature mismatch: {name} expects (Any) -> {label}"
+            ));
         }
-        symbol => return Err(format!("unknown external symbol '{symbol}'")),
+    }
+    Ok(needs_vendor)
+}
+
+pub(crate) fn bind<'a>(
+    declaration: &'a ExternalFunction,
+    instance: Option<&'a KuInstance>,
+) -> Result<BoundFunction<'a>, String> {
+    let target = match declaration.symbol.as_str() {
+        "sys_print" => Target::Host(print),
+        name => Target::Vendor(Unary::bind(name, instance)?),
     };
     Ok(BoundFunction {
         declaration,
@@ -27,7 +56,12 @@ pub(crate) fn bind(declaration: &ExternalFunction) -> Result<BoundFunction<'_>, 
 }
 
 impl BoundFunction<'_> {
-    pub(crate) fn call(&self, runtime: &mut Runtime<'_>, args: &[Value]) -> Result<Value, String> {
+    pub(crate) fn call(
+        &self,
+        runtime: &mut Runtime<'_>,
+        args: &[Value],
+        builtins: Option<&mut Builtins<'_>>,
+    ) -> Result<Value, String> {
         if args.len() != self.declaration.parameters.len()
             || !self
                 .declaration
@@ -41,7 +75,13 @@ impl BoundFunction<'_> {
                 self.declaration.symbol
             ));
         }
-        let result = (self.target)(runtime, args)?;
+        let result = match &self.target {
+            Target::Host(function) => function(runtime, args)?,
+            Target::Vendor(function) => {
+                let builtins = builtins.ok_or("missing vendor context")?;
+                builtins.call_unary(function, self.declaration, &args[0])?
+            }
+        };
         if !self.declaration.result.accepts(&result) {
             return Err(format!(
                 "result does not match external function '{}'",

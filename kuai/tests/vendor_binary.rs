@@ -23,6 +23,23 @@ fn compile(source: &str) -> Program {
 }
 
 #[test]
+fn invalid_declarations_are_reported_even_when_the_cpu_is_busy() {
+    let _cpu = CPU.lock().unwrap();
+    let _instance = kurt::KuInstance::new(Vendor::Cpu).unwrap();
+    let program = compile(include_str!("cases/diagnostics/unary_signature.ku"));
+    let mut input = std::io::empty();
+    let mut output = Vec::new();
+    let mut error = std::io::sink();
+    let mut runtime = Runtime::new(&mut input, &mut output, &mut error).with_vendor(Vendor::Cpu);
+    let error = execute(&program, &mut runtime).unwrap_err();
+    assert_eq!(error.pc, 0);
+    assert_eq!(
+        error.message,
+        "external signature mismatch: sqrt expects (Any) -> f64"
+    );
+}
+
+#[test]
 fn cpu_builtin_operations_preserve_script_results() {
     let _cpu = CPU.lock().unwrap();
     let program = compile(include_str!("cases/vendor_binary.ku"));

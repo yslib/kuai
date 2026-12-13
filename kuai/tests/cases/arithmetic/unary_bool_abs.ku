@@ -1,0 +1,2 @@
+@extern("abs") func abs(x: Any) -> Any;
+return abs(true);

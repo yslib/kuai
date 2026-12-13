@@ -1,0 +1,3 @@
+@extern("sys_print") func print(value: Any);
+print(42);
+@extern("add") func add(x: Any) -> Any;
