@@ -1049,16 +1049,21 @@ impl<'source> Parser<'source> {
     }
 
     fn parse_expr_bp(&mut self, min_bp: u8) -> Expr {
-        let Some(mut left) = self.parse_operand() else {
+        self.try_parse_expr_bp(min_bp).unwrap_or_else(|| {
             self.report_error(&format!(
                 "Unexpected token in expression: {:?}",
                 self.current_token
             ));
             let span = self.lexer.span();
             self.advance();
-            return Expr::Error(span);
-        };
+            Expr::Error(span)
+        })
+    }
 
+    // Leave a missing operand's delimiter for the caller to diagnose and consume.
+    fn try_parse_expr_bp(&mut self, min_bp: u8) -> Option<Expr> {
+        let start = self.lexer.span().start;
+        let mut left = self.parse_operand()?;
         while let Some((left_bp, action)) = self.current_token.as_ref().and_then(operators::tail) {
             if left_bp < min_bp {
                 break;
@@ -1070,6 +1075,10 @@ impl<'source> Parser<'source> {
                     op,
                     right: Box::new(self.parse_expr_bp(right_bp)),
                 },
+                Tail::Conditional { right_bp } => {
+                    // A conditional inside the guard requires parentheses.
+                    self.parse_conditional_after_if(start, left, left_bp + 1, right_bp)
+                }
                 Tail::Member => Expr::MemberAccess {
                     target: Box::new(left),
                     member: self.parse_identifier(),
@@ -1084,7 +1093,7 @@ impl<'source> Parser<'source> {
                             if self.current_token.is_some() {
                                 self.advance();
                             }
-                            return Expr::Error(span);
+                            return Some(Expr::Error(span));
                         }
                         self.parse_call_after_open(left, generics)
                     } else {
@@ -1096,7 +1105,35 @@ impl<'source> Parser<'source> {
                 }
             };
         }
-        left
+        Some(left)
+    }
+
+    fn parse_conditional_after_if(
+        &mut self,
+        start: usize,
+        then_value: Expr,
+        condition_bp: u8,
+        else_bp: u8,
+    ) -> Expr {
+        let condition = self.try_parse_expr_bp(condition_bp).unwrap_or_else(|| {
+            self.report_error("Expected condition after 'if' in conditional expression");
+            Expr::Error(self.lexer.span())
+        });
+        let else_value = if self.expect(Token::KwElse, "Expected 'else' in conditional expression")
+        {
+            self.try_parse_expr_bp(else_bp).unwrap_or_else(|| {
+                self.report_error("Expected expression after 'else'");
+                Expr::Error(self.lexer.span())
+            })
+        } else {
+            Expr::Error(self.lexer.span())
+        };
+        Expr::Conditional(Box::new(ConditionalExpr {
+            then_value,
+            condition,
+            else_value,
+            span: start..self.previous_end,
+        }))
     }
 
     fn parse_call_after_open(&mut self, func: Expr, generics: Vec<TypeExpr>) -> Expr {

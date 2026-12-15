@@ -45,9 +45,7 @@ operator_table!(define_tokens, {
     #[token("dim")]
     KwDim,
 
-    #[token("if")]
-    KwIf,
-
+    // KwIf is also an expression operator, declared in operator_table.
     #[token("else")]
     KwElse,
 

@@ -1,0 +1,9 @@
+let lower = [A[i,j] if i >= j else 0 | i in N, j in N];
+let band = [
+     2 if i == j else
+    -1 if abs(i-j) == 1 else
+     0
+    | i in N, j in N
+];
+sum(A[i-1] if i > 0 else 0 | i in I, valid(i));
+[v | x in (X if p else Y), let v = x if x > 0 else 0, v > 1];

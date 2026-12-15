@@ -1,0 +1,4 @@
+let x = a if p;
+[x if p | i in I];
+f(a if p, b);
+let next = a if p else b;

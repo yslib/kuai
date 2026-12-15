@@ -1,0 +1,7 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/expression/invalid/index_separator.ku
+---
+[Error] 16..20: Expected ',' or ']' after index expression
+[Error] 30..31: Expected ',' or ']' after index expression

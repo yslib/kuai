@@ -165,6 +165,17 @@ impl Pretty for Expr {
                 )
                 .append(alloc.text(")"))
                 .group(),
+            Expr::Conditional(expr) => alloc
+                .text("(<conditional> ")
+                .append(expr.then_value.to_doc(alloc, ctx))
+                .append(alloc.softline())
+                .append(alloc.text("if "))
+                .append(expr.condition.to_doc(alloc, ctx))
+                .append(alloc.softline())
+                .append(alloc.text("else "))
+                .append(expr.else_value.to_doc(alloc, ctx))
+                .append(alloc.text(")"))
+                .group(),
             Expr::MemberAccess { target, member } => alloc
                 .text("(<dot> ")
                 .append(target.to_doc(alloc, ctx))

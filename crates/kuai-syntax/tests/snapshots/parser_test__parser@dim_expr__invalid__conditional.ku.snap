@@ -1,0 +1,6 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: diagnostics
+input_file: crates/kuai-syntax/tests/cases/dim_expr/invalid/conditional.ku
+---
+[Error] 13..15: Expected ',' or ']' after dimension expression

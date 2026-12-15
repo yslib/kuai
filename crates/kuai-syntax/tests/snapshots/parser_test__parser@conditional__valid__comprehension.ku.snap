@@ -1,0 +1,16 @@
+---
+source: crates/kuai-syntax/tests/parser_test.rs
+expression: pretty_output
+input_file: crates/kuai-syntax/tests/cases/conditional/valid/comprehension.ku
+---
+(<let> lower = (<comprehension> (<conditional> (<index> A [i, j]) if (<>=> i, j)
+else (<i64> 0)) | [(<in> i N), (<in> j N)]))
+(<let> band = (<comprehension> (<conditional> (<i64> 2) if (<==> i, j)
+else (<conditional> (<i64> -1) if (<==> (<call> abs ((<-> i, j))), (<i64> 1))
+else (<i64> 0))) | [(<in> i N), (<in> j N)]))
+(<call> sum ((<generator> (<conditional> (<index> A [(<-> i, (<i64> 1))])
+if (<>> i, (<i64> 0))
+else (<i64> 0)) | [(<in> i I), (<filter> (<call> valid (i)))])))
+(<comprehension> v | [(<in> x (<conditional> X if p
+else Y)), (<let> v = (<conditional> x if (<>> x, (<i64> 0))
+else (<i64> 0))), (<filter> (<>> v, (<i64> 1)))])

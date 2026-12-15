@@ -1,0 +1,3 @@
+A[i if p else 0 else 1];
+[A[i j, k] | i in I];
+let next = A[i if p else 0, j];

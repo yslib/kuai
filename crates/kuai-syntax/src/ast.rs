@@ -241,6 +241,9 @@ pub enum Expr {
         right: Box<Expr>,
     },
 
+    /// A value expression, distinct from a statement with block branches.
+    Conditional(Box<ConditionalExpr>),
+
     // Member access: a.b (a field or a swizzle)
     MemberAccess {
         target: Box<Expr>,
@@ -279,6 +282,14 @@ pub enum Expr {
     },
 
     Error(Span),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConditionalExpr {
+    pub then_value: Expr,
+    pub condition: Expr,
+    pub else_value: Expr,
+    pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq)]

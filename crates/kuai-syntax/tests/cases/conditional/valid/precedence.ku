@@ -1,0 +1,6 @@
+a + b if x > 0 else c * d;
+a == b if p != q else c == d;
+a if p else b if q else c;
+(a if p else b) if q else c;
+a if (p if q else r) else b;
+-(f(x)[i] if p else y).value;

@@ -155,7 +155,11 @@ dim_atom        = INTEGER_LITERAL | IDENTIFIER | LPAREN, dim_expr, RPAREN ;
 
 (* Expressions. src/operators.rs defines the Pratt operator table.
    The productions below are ordered from lowest to highest precedence. *)
-expr            = binary_expr ;
+expr             = conditional_expr ;
+conditional_expr = binary_expr, [ KW_IF, binary_expr, KW_ELSE, conditional_expr ] ;
+(* The postfix conditional binds below equality and associates to the right.
+   Parenthesize a conditional used as the guard or the first branch.
+   Both branches are required. Statement if and dim_expr remain separate. *)
 
 (* Simplified view of expression hierarchy for EBNF *)
 binary_expr     = equality_expr ;

@@ -1,0 +1,10 @@
+let x = a if cond else b;
+f(x if p else y, index=i if valid(i) else 0);
+A[i if i >= 0 else 0, j];
+if ready {
+    return x if p else y;
+} else if retry {
+    x = -a if q else b;
+} else {
+    return 0;
+}

@@ -7,6 +7,7 @@ macro_rules! operator_table {
     ($emit:ident $(, $context:tt)?) => {
         $emit! {
             $($context)?
+            KwIf        "if" { ternary Conditional(Conditional, Right); }
             Eq          "==" { infix Equal(Equality, Left); }
             Ne          "!=" { infix NotEqual(Equality, Left); }
             Lt          "<"  { infix Less(Comparison, Left); }
@@ -30,7 +31,8 @@ pub(crate) use operator_table;
 #[repr(u8)]
 #[derive(Clone, Copy)]
 enum Precedence {
-    Equality = 1,
+    Conditional = 1,
+    Equality,
     Comparison,
     Sum,
     Product,
@@ -62,6 +64,7 @@ pub(crate) enum Prefix {
 
 pub(crate) enum Tail {
     Binary { op: BinaryOp, right_bp: u8 },
+    Conditional { right_bp: u8 },
     Call,
     Index,
     Member,
@@ -72,6 +75,7 @@ macro_rules! define_operators {
     ($($token:ident $symbol:literal {
         $(prefix $prefix:ident($prefix_prec:ident);)?
         $(infix $binary:ident($prec:ident, $assoc:ident) $(dim $dim:ident)?;)?
+        $(ternary $ternary:ident($ternary_prec:ident, $ternary_assoc:ident);)?
         $(postfix $postfix:ident($postfix_prec:ident);)?
     })*) => {
         #[derive(Debug, Clone, Copy, PartialEq)]
@@ -123,6 +127,11 @@ macro_rules! define_operators {
                         let (left_bp, right_bp) =
                             Associativity::$assoc.binding_powers(Precedence::$prec);
                         Some((left_bp, Tail::Binary { op: BinaryOp::$binary, right_bp }))
+                    },)?
+                    $(Token::$token => {
+                        let (left_bp, right_bp) =
+                            Associativity::$ternary_assoc.binding_powers(Precedence::$ternary_prec);
+                        Some((left_bp, Tail::$ternary { right_bp }))
                     },)?
                     $(Token::$token => Some((Precedence::$postfix_prec as u8, Tail::$postfix)),)?
                 )*
