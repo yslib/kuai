@@ -1331,20 +1331,28 @@ impl<'source> Parser<'source> {
     }
 
     fn parse_index_after_open(&mut self, target: Expr) -> Expr {
+        // Leave enclosing delimiters to their caller when ']' is missing.
+        const BOUNDARIES: &[Token] = &[
+            Token::Comma,
+            Token::RBracket,
+            Token::RParen,
+            Token::RBrace,
+            Token::SemiColon,
+            Token::Pipe,
+        ];
         let mut indices = Vec::new();
         while !self.check(Token::RBracket) && self.current_token.is_some() {
-            let expr = self.parse_expr();
-            indices.push(expr);
-            if self.check(Token::Comma) {
-                self.advance();
-            } else if !self.check(Token::RBracket) {
-                // Expected comma or closing bracket, but got something else
-                // Synchronize to avoid infinite loop
-                self.synchronize_until(&[Token::Comma, Token::RBracket]);
-                if self.check(Token::Comma) {
-                    self.advance();
-                }
+            indices.push(self.parse_expr());
+            if let Some(token) = &self.current_token
+                && !BOUNDARIES.contains(token)
+            {
+                self.report_error("Expected ',' or ']' after index expression");
+                self.synchronize_until(BOUNDARIES);
             }
+            if !self.check(Token::Comma) {
+                break;
+            }
+            self.advance();
         }
         self.expect(Token::RBracket, "Expected ']' at end of index access");
         Expr::Index {
