@@ -1,0 +1,20 @@
+@![std::math, std::io]
+@std::statistics
+env financial {
+    ..std::reduction;
+    mean;
+    avg = std::statistics::mean;
+}
+
+@export(name = "copy")
+@[financial, gpu(device = 0)]
+func materialize<T: Atom, F: Frame, C: Shape>(
+    input: (T[..C] | F)
+) -> T[..F,..C] {
+    @std::io { print(input); };
+    [ @math { let value = cell; value } | cell in input ]
+}
+
+let pair: ((T,()) | [_,N]) = ((x[i,j], ()) | i in M, j in N);
+let one: ((T,) | []);
+let any: (T | _);

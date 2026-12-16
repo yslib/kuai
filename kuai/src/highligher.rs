@@ -32,9 +32,10 @@ impl Highlighter for KuaiHelper {
             // Choose a color based on the token type.
             let color = match token_res {
                 Ok(Token::KwDim) | Ok(Token::KwFunc) | Ok(Token::KwLet) | Ok(Token::KwStruct)
-                | Ok(Token::KwReturn) => "\x1b[1;34m",
+                | Ok(Token::KwEnv) | Ok(Token::KwReturn) => "\x1b[1;34m",
                 Ok(Token::TypeF32) | Ok(Token::TypeI32) | Ok(Token::TypeBool) => "\x1b[32m",
-                Ok(Token::Attribute) => "\x1b[35m",
+                Ok(Token::At | Token::Bang) => "\x1b[35m",
+                Ok(Token::Identifier) if line[..span.start].ends_with('@') => "\x1b[35m",
                 Ok(Token::IntegerLiteral) | Ok(Token::FloatLiteral) => "\x1b[33m",
                 Ok(Token::StringLiteral) => "\x1b[32m",
                 Ok(Token::Identifier) => "\x1b[37m",

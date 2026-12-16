@@ -6,7 +6,7 @@ pub const ERROR_IDENT_NAME: &str = "<error_ident>";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Module {
-    pub top_level_attributes: Vec<Attribute>,
+    pub file_env: Option<FileEnv>,
     pub stmts: Vec<Stmt>,
     pub span: Span,
 }
@@ -31,17 +31,67 @@ impl std::fmt::Display for Ident {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Argument {
-    Positional(Expr),
-    Named { name: Ident, value: Expr },
+pub struct Argument {
+    pub name: Option<Ident>,
+    pub value: ArgumentValue,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ArgumentValue {
+    Expr(Expr),
     Attribute(Attribute),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Attribute {
+    /// Qualified spelling for existing string-keyed attribute handlers.
     pub name: String,
+    pub path: Path,
     pub args: Vec<Argument>,
+    /// Includes the parentheses. Distinguishes @a from @a().
+    pub args_span: Option<Span>,
+    /// The complete @[...] range shared by members of one group.
+    pub group_span: Option<Span>,
+    /// Includes the leading @ for an ungrouped item.
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileEnv {
+    pub entries: Vec<EnvExpr>,
+    pub span: Span,
+}
+
+/// Static environment references never participate in value expressions.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EnvExpr {
+    Path(Path),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvDecl {
+    pub name: Ident,
+    pub members: Vec<EnvMember>,
+    pub braces: Span,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvMember {
+    pub kind: EnvMemberKind,
+    pub semicolon: Span,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EnvMemberKind {
+    Spread(EnvExpr),
+    /// An absent source preserves the shorthand spelling.
+    Binding {
+        name: Ident,
+        source: Option<Path>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -83,12 +133,13 @@ pub struct VarDecl {
 pub struct Stmt {
     pub attributes: Vec<Attribute>,
     pub stmt: StmtImpl,
+    pub semicolon: Option<Span>,
     pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum StmtImpl {
-    Import(Path),
+    Env(EnvDecl),
     Function(FuncDecl),
     Struct(StructDecl),
     DimDecl(Vec<DimDecl>), // support multi-dim declaration: dim M = 128, N = 256
@@ -114,7 +165,7 @@ pub enum StmtImpl {
 
     Break(Span),
     Continue(Span),
-    Return(Expr),
+    Return(Option<Expr>),
     Expr(Expr),
     Error {
         span: Span,
@@ -141,25 +192,66 @@ pub enum PrimitiveType {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeExpr {
-    Primitive(PrimitiveType),
-    //  Struct or Generic  type like Vector<f32>
+    Unit(Span),
+    Primitive(PrimitiveType, Span),
     Named {
         name: Ident,
-
-        // Type contexts use angle brackets for type arguments, without turbofish syntax.
         generics: Vec<TypeExpr>,
+        span: Span,
     },
-
-    // The base type can itself be a type expression.
-    // For example: Vector<f32>[128, 128].
     Tensor {
         base: Box<TypeExpr>,
-        shape: Vec<DimExpr>,
+        shape: TypeShape,
+        span: Span,
     },
-
+    Tuple {
+        items: Vec<TypeExpr>,
+        span: Span,
+    },
+    Generator {
+        cell: Box<TypeExpr>,
+        frame: FramePattern,
+        span: Span,
+    },
     Error {
         span: Span,
     },
+}
+
+impl TypeExpr {
+    pub fn span(&self) -> &Span {
+        match self {
+            Self::Unit(span)
+            | Self::Primitive(_, span)
+            | Self::Named { span, .. }
+            | Self::Tensor { span, .. }
+            | Self::Tuple { span, .. }
+            | Self::Generator { span, .. }
+            | Self::Error { span } => span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum FramePattern {
+    Wildcard(Span),
+    Named(Ident),
+    Shape(TypeShape),
+    Error(Span),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypeShape {
+    pub items: Vec<ShapeItem>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ShapeItem {
+    Extent { expr: DimExpr, span: Span },
+    Hole(Span),
+    Splice { name: Ident, span: Span },
+    Error(Span),
 }
 
 /// Restricted symbolic extent expression. Positivity, name resolution and
@@ -187,9 +279,24 @@ pub struct FuncProto {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
+    pub attributes: Vec<Attribute>,
     pub stmts: Vec<Stmt>,
+    pub tail: Option<Box<BlockTail>>,
+    /// The braces and their contents, excluding leading attributes.
+    pub braces: Span,
     pub span: Span,
-    // maybe there could be attributes later
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockTail {
+    pub expr: Expr,
+    pub span: Span,
+}
+
+impl Block {
+    pub fn tail_expr(&self) -> Option<&Expr> {
+        self.tail.as_ref().map(|tail| &tail.expr)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -230,6 +337,8 @@ pub struct GenericParam {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
+    Unit(Span),
+    Block(Box<Block>),
     Literal(Literal),
     Variable(Ident),
     Negate(Box<Expr>),

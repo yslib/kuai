@@ -5,5 +5,4 @@ expression: diagnostics
 input_file: crates/kuai-syntax/tests/cases/expression/invalid/missing_type_bracket.ku
 ---
 [Error] 19..20: Expected ',' or ']' after dimension expression
-[Error] 30..30: Expected ']' at end of shape expression
-[Error] 30..30: Expected ';' at end of let statement
+[Error] 19..20: Expected ']' at end of shape expression

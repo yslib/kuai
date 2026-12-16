@@ -18,8 +18,8 @@ pub fn lower(module: &ast::Module, interner: &Interner) -> CompileResult<hir::Pr
         loop_depth: 0,
         diagnostics: Vec::new(),
     };
-    for attribute in &module.top_level_attributes {
-        lowerer.error(&attribute.span, "attributes are not supported yet");
+    if let Some(header) = &module.file_env {
+        lowerer.error(&header.span, "file environments are not supported yet");
     }
     // Externals are visible throughout the script, including before their declaration.
     for stmt in &module.stmts {
@@ -137,16 +137,19 @@ impl Lowerer<'_, '_> {
         }
     }
 
-    fn statements(&mut self, stmts: &[ast::Stmt], block: hir::BlockId) {
-        for stmt in stmts {
+    fn statements(&mut self, source: &ast::Block, block: hir::BlockId) {
+        for stmt in &source.stmts {
             self.append(stmt, block);
+        }
+        if let Some(tail) = &source.tail {
+            self.error(&tail.span, "block tails are not supported yet");
         }
     }
 
     fn block(&mut self, block: &ast::Block) -> hir::BlockId {
         let id = self.builder.block();
         self.scopes.push(HashMap::new());
-        self.statements(&block.stmts, id);
+        self.statements(block, id);
         self.scopes.pop();
         id
     }
@@ -237,7 +240,7 @@ impl Lowerer<'_, '_> {
                 self.declare(var, BindingKind::Local(local));
                 self.loop_depth += 1;
                 let body_id = self.builder.block();
-                self.statements(&body.stmts, body_id);
+                self.statements(body, body_id);
                 self.loop_depth -= 1;
                 self.scopes.pop();
                 H::For {
@@ -254,7 +257,11 @@ impl Lowerer<'_, '_> {
             }
             S::Break(_) => H::Break,
             S::Continue(_) => H::Continue,
-            S::Return(expr) => H::Return(self.expression(expr, span)?),
+            S::Return(Some(expr)) => H::Return(self.expression(expr, span)?),
+            S::Return(None) => {
+                self.error(span, "returns without a value are not supported yet");
+                return None;
+            }
             S::Expr(expr) => H::Evaluate(self.expression(expr, span)?),
             S::DimDecl(_) => {
                 self.error(span, "dim declarations are not supported yet");
@@ -271,8 +278,8 @@ impl Lowerer<'_, '_> {
                 self.error(span, "struct declarations are not supported yet");
                 return None;
             }
-            S::Import(_) => {
-                self.error(span, "imports are not supported yet");
+            S::Env(_) => {
+                self.error(span, "environment declarations are not supported yet");
                 return None;
             }
             S::Error { .. } => {
@@ -284,6 +291,14 @@ impl Lowerer<'_, '_> {
 
     fn expression(&mut self, expr: &ast::Expr, span: &ast::Span) -> Option<hir::ExprId> {
         Some(match expr {
+            ast::Expr::Unit(span) => {
+                self.error(span, "unit expressions are not supported yet");
+                return None;
+            }
+            ast::Expr::Block(block) => {
+                self.error(&block.span, "block expressions are not supported yet");
+                return None;
+            }
             ast::Expr::Call {
                 func,
                 generics,
@@ -432,20 +447,18 @@ impl Lowerer<'_, '_> {
         // Collect first so an invalid argument does not skip the remaining arguments.
         let args: Vec<_> = arguments
             .iter()
-            .map(|argument| match argument {
-                ast::Argument::Positional(expr) => self.expression(expr, span),
-                ast::Argument::Named { name, value } => {
-                    self.error(&name.span, "external calls require positional arguments");
-                    self.expression(value, span);
-                    None
-                }
-                ast::Argument::Attribute(attribute) => {
+            .map(|argument| {
+                let ast::ArgumentValue::Expr(expr) = &argument.value else {
                     self.error(
-                        &attribute.span,
+                        &argument.span,
                         "external calls require positional arguments",
                     );
-                    None
+                    return None;
+                };
+                if let Some(name) = &argument.name {
+                    self.error(&name.span, "external calls require positional arguments");
                 }
+                self.expression(expr, &argument.span)
             })
             .collect();
         let args: Option<Vec<_>> = args.into_iter().collect();

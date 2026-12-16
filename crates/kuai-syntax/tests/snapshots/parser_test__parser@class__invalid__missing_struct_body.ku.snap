@@ -5,4 +5,3 @@ expression: diagnostics
 input_file: crates/kuai-syntax/tests/cases/class/invalid/missing_struct_body.ku
 ---
 [Error] 12..13: Expected '{' at start of struct body
-[Error] 14..14: Expected '}' at end of struct body

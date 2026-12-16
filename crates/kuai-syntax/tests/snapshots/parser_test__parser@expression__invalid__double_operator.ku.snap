@@ -5,4 +5,3 @@ expression: diagnostics
 input_file: crates/kuai-syntax/tests/cases/expression/invalid/double_operator.ku
 ---
 [Error] 12..13: Unexpected token in expression: Some(Plus)
-[Error] 14..15: Expected ';' at end of let statement

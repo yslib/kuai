@@ -84,20 +84,22 @@ impl Pretty for Ident {
     }
 }
 
-// display as (name: value)
 impl Pretty for Argument {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        match self {
-            Argument::Positional(expr) => expr.to_doc(alloc, ctx),
-            Argument::Named { name, value } => name
+        let value = match &self.value {
+            ArgumentValue::Expr(expr) => expr.to_doc(alloc, ctx),
+            ArgumentValue::Attribute(attr) => attr.to_doc(alloc, ctx),
+        };
+        match &self.name {
+            Some(name) => name
                 .to_doc(alloc, ctx)
                 .append(alloc.text(" = "))
-                .append(value.to_doc(alloc, ctx)),
-            Argument::Attribute(attr) => attr.to_doc(alloc, ctx),
+                .append(value),
+            None => value,
         }
     }
 }
@@ -121,11 +123,77 @@ impl Pretty for Attribute {
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        let mut doc = alloc.text("@").append(alloc.text(self.name.clone()));
-        if !self.args.is_empty() {
+        let mut doc = self.path.to_doc(alloc, ctx);
+        if self.group_span.is_none() {
+            doc = alloc.text("@").append(doc);
+        }
+        if self.args_span.is_some() {
             doc = doc.append(wrap_list(alloc, ctx, "(", &self.args, ")"));
         }
         doc
+    }
+}
+
+// Groups share a span. A sequence of ungrouped attributes stays separate.
+fn attributes_doc<'a, D>(
+    alloc: &'a D,
+    ctx: &PrintContext<'a>,
+    attributes: &[Attribute],
+) -> DocBuilder<'a, D>
+where
+    D: DocAllocator<'a>,
+    D::Doc: Clone,
+{
+    if attributes.is_empty() {
+        return alloc.nil();
+    }
+    let groups = attributes.chunk_by(|a, b| a.group_span.is_some() && a.group_span == b.group_span);
+    let docs = groups.map(|group| {
+        if group[0].group_span.is_some() {
+            wrap_list(alloc, ctx, "@[", group, "]")
+        } else {
+            group[0].to_doc(alloc, ctx)
+        }
+    });
+    alloc
+        .text(" [")
+        .append(alloc.intersperse(docs, alloc.text(", ")))
+        .append(alloc.text("]"))
+}
+
+impl Pretty for EnvExpr {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            EnvExpr::Path(path) => path.to_doc(alloc, ctx),
+        }
+    }
+}
+
+impl Pretty for EnvMember {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match &self.kind {
+            EnvMemberKind::Spread(env) => alloc
+                .text("(<spread> ")
+                .append(env.to_doc(alloc, ctx))
+                .append(alloc.text(")")),
+            EnvMemberKind::Binding { name, source } => {
+                let mut doc = alloc.text("(<binding> ").append(name.to_doc(alloc, ctx));
+                if let Some(source) = source {
+                    doc = doc
+                        .append(alloc.text(" = "))
+                        .append(source.to_doc(alloc, ctx));
+                }
+                doc.append(alloc.text(")"))
+            }
+        }
     }
 }
 
@@ -146,6 +214,8 @@ impl Pretty for Expr {
         D::Doc: Clone,
     {
         match &self {
+            Expr::Unit(_) => alloc.text("<unit>"),
+            Expr::Block(block) => block.to_doc(alloc, ctx),
             Expr::Literal(lit) => lit.to_doc(alloc, ctx),
             Expr::Variable(ident) => ident.to_doc(alloc, ctx),
             Expr::Negate(expr) => alloc
@@ -321,6 +391,46 @@ impl Pretty for DimExpr {
     }
 }
 
+impl Pretty for ShapeItem {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            ShapeItem::Extent { expr, .. } => expr.to_doc(alloc, ctx),
+            ShapeItem::Hole(_) => alloc.text("_"),
+            ShapeItem::Splice { name, .. } => alloc.text("..").append(name.to_doc(alloc, ctx)),
+            ShapeItem::Error(_) => alloc.text("<error>"),
+        }
+    }
+}
+
+impl Pretty for TypeShape {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        wrap_list(alloc, ctx, "[", &self.items, "]")
+    }
+}
+
+impl Pretty for FramePattern {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            FramePattern::Wildcard(_) => alloc.text("_"),
+            FramePattern::Named(name) => name.to_doc(alloc, ctx),
+            FramePattern::Shape(shape) => shape.to_doc(alloc, ctx),
+            FramePattern::Error(_) => alloc.text("<error>"),
+        }
+    }
+}
+
 impl Pretty for TypeExpr {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
@@ -328,19 +438,28 @@ impl Pretty for TypeExpr {
         D::Doc: Clone,
     {
         match self {
-            TypeExpr::Primitive(p) => p.to_doc(alloc, ctx),
-            TypeExpr::Named { name, generics } => {
+            TypeExpr::Unit(_) => alloc.text("<unit_type>"),
+            TypeExpr::Primitive(p, _) => p.to_doc(alloc, ctx),
+            TypeExpr::Named { name, generics, .. } => {
                 let mut doc = alloc.text("(<type> ").append(name.to_doc(alloc, ctx));
                 if !generics.is_empty() {
                     doc = doc.append(wrap_list(alloc, ctx, " <", generics, ">"));
                 }
                 doc.append(alloc.text(")")).group()
             }
-            TypeExpr::Tensor { base, shape } => alloc
+            TypeExpr::Tensor { base, shape, .. } => alloc
                 .text("(<tensor> ")
                 .append(base.to_doc(alloc, ctx))
                 .append(alloc.space())
-                .append(wrap_list(alloc, ctx, "[", shape, "]"))
+                .append(shape.to_doc(alloc, ctx))
+                .append(alloc.text(")"))
+                .group(),
+            TypeExpr::Tuple { items, .. } => wrap_list(alloc, ctx, "(<tuple_type> ", items, ")"),
+            TypeExpr::Generator { cell, frame, .. } => alloc
+                .text("(<generator_type> ")
+                .append(cell.to_doc(alloc, ctx))
+                .append(alloc.text(" | "))
+                .append(frame.to_doc(alloc, ctx))
                 .append(alloc.text(")"))
                 .group(),
             TypeExpr::Error { .. } => alloc.text("<type_error>"),
@@ -398,12 +517,21 @@ impl Pretty for Block {
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        let body = alloc.intersperse(
-            self.stmts.iter().map(|s| s.to_doc(alloc, ctx)),
-            alloc.hardline(),
-        );
-        alloc
+        let header = alloc
             .text("(<block>")
+            .append(attributes_doc(alloc, ctx, &self.attributes));
+        if self.stmts.is_empty() && self.tail.is_none() {
+            return header.append(alloc.text(")"));
+        }
+        let statements = self.stmts.iter().map(|s| s.to_doc(alloc, ctx));
+        let tail = self.tail_expr().map(|expr| {
+            alloc
+                .text("(<tail> ")
+                .append(expr.to_doc(alloc, ctx))
+                .append(alloc.text(")"))
+        });
+        let body = alloc.intersperse(statements.chain(tail), alloc.hardline());
+        header
             .append(alloc.hardline().append(body).nest(2))
             .append(alloc.hardline())
             .append(alloc.text(")"))
@@ -551,35 +679,35 @@ impl Pretty for Stmt {
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        match &self.stmt {
-            StmtImpl::Import(path) => alloc
-                .text("(<import> ")
-                .append(path.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            StmtImpl::Function(f) => {
-                let mut doc = alloc.text("(<func> ");
-                if !self.attributes.is_empty() {
-                    doc = doc
-                        .append(wrap_list(alloc, ctx, "[", &self.attributes, "]"))
-                        .append(alloc.space());
-                }
-                doc = doc.append(f.proto.to_doc(alloc, ctx)).append(alloc.space());
-                if let Some(ref body) = f.body {
-                    doc = doc.append(body.to_doc(alloc, ctx));
-                }
-                doc.append(alloc.text(")")).group()
+        let header = |label: &'static str| {
+            alloc
+                .text(label)
+                .append(attributes_doc(alloc, ctx, &self.attributes))
+                .append(alloc.space())
+        };
+        let simple = match &self.stmt {
+            StmtImpl::Env(env) => {
+                return header("(<env>")
+                    .append(env.name.to_doc(alloc, ctx))
+                    .append(alloc.space())
+                    .append(wrap_list(alloc, ctx, "[", &env.members, "]"))
+                    .append(alloc.text(")"))
+                    .group();
             }
-            StmtImpl::Struct(s) => {
-                let mut doc = alloc.text("(<struct> ");
-                if !self.attributes.is_empty() {
-                    doc = doc
-                        .append(wrap_list(alloc, ctx, "[", &self.attributes, "]"))
-                        .append(alloc.space());
+            StmtImpl::Function(f) => {
+                let mut doc = header("(<func>").append(f.proto.to_doc(alloc, ctx));
+                if let Some(ref body) = f.body {
+                    doc = doc.append(alloc.space()).append(body.to_doc(alloc, ctx));
                 }
-                doc.append(s.to_doc(alloc, ctx))
+                return doc.append(alloc.text(")")).group();
+            }
+            StmtImpl::Struct(s) => return header("(<struct>").append(s.to_doc(alloc, ctx)),
+            StmtImpl::Expr(Expr::Block(block)) if self.semicolon.is_some() => {
+                block.to_doc(alloc, ctx).append(alloc.text(";"))
             }
             StmtImpl::Expr(expr) => expr.to_doc(alloc, ctx),
-            StmtImpl::Return(expr) => alloc
+            StmtImpl::Return(None) => alloc.text("<return>"),
+            StmtImpl::Return(Some(expr)) => alloc
                 .text("(<return> ")
                 .append(expr.to_doc(alloc, ctx))
                 .append(alloc.text(")"))
@@ -610,41 +738,37 @@ impl Pretty for Stmt {
                 else_branch,
                 ..
             } => {
-                let mut doc = alloc.text("(<if> ");
-                if !self.attributes.is_empty() {
-                    doc = doc
-                        .append(wrap_list(alloc, ctx, "[", &self.attributes, "]"))
-                        .append(alloc.space());
-                }
-                doc = doc
+                let mut doc = header("(<if>")
                     .append(condtion.to_doc(alloc, ctx))
                     .append(alloc.space())
                     .append(then_branch.to_doc(alloc, ctx));
                 if let Some(eb) = else_branch {
                     doc = doc.append(alloc.space()).append(eb.to_doc(alloc, ctx));
                 }
-                doc.append(alloc.text(")")).group()
+                return doc.append(alloc.text(")")).group();
             }
             StmtImpl::For {
                 var, range, body, ..
             } => {
-                let mut doc = alloc.text("(<for> ");
-                if !self.attributes.is_empty() {
-                    doc = doc
-                        .append(wrap_list(alloc, ctx, "[", &self.attributes, "]"))
-                        .append(alloc.space());
-                }
-                doc.append(var.to_doc(alloc, ctx))
+                return header("(<for>")
+                    .append(var.to_doc(alloc, ctx))
                     .append(alloc.space())
                     .append(range.to_doc(alloc, ctx))
                     .append(alloc.space())
                     .append(body.to_doc(alloc, ctx))
                     .append(alloc.text(")"))
-                    .group()
+                    .group();
             }
             StmtImpl::Break(_) => alloc.text("<break>"),
             StmtImpl::Continue(_) => alloc.text("<continue>"),
             StmtImpl::Error { .. } => alloc.text("<stmt_error>"),
+        };
+        if self.attributes.is_empty() {
+            simple
+        } else {
+            header("(<attributed>")
+                .append(simple)
+                .append(alloc.text(")"))
         }
     }
 }
@@ -655,24 +779,12 @@ impl Pretty for Module {
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
-        let mut doc = if self.top_level_attributes.is_empty() {
-            alloc.nil()
-        } else {
-            wrap_list(
-                alloc,
-                ctx,
-                "(<module_attrs> ",
-                &self.top_level_attributes,
-                ")",
-            )
-            .append(alloc.hardline())
-        };
-
-        doc = doc.append(alloc.intersperse(
-            self.stmts.iter().map(|stmt| stmt.to_doc(alloc, ctx)),
-            alloc.hardline(),
-        ));
-        doc
+        let header = self
+            .file_env
+            .iter()
+            .map(|file| wrap_list(alloc, ctx, "@![", &file.entries, "]"));
+        let statements = self.stmts.iter().map(|stmt| stmt.to_doc(alloc, ctx));
+        alloc.intersperse(header.chain(statements), alloc.hardline())
     }
 }
 

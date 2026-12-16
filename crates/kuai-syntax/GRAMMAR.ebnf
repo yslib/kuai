@@ -1,21 +1,25 @@
-module ::= attribute* statement*;
+module   ::= file_env? top_item*;
+top_item ::= env_decl | statement;
+file_env ::= AT BANG LBRACKET env_expr (COMMA env_expr)* COMMA? RBRACKET;
+path     ::= IDENTIFIER (DOUBLE_COLON IDENTIFIER)*;
 
-attribute_list ::= attribute*;
-attribute      ::= ATTRIBUTE_TAG (LPAREN argument_list RPAREN)?;
+attribute_list  ::= attribute*;
+attribute       ::= AT (attribute_item | attribute_group);
+attribute_group ::= LBRACKET attribute_item (COMMA attribute_item)* COMMA? RBRACKET;
+attribute_item  ::= path (LPAREN argument_list RPAREN)?;
 
-statement ::= func_decl
-            | struct_decl
-            | import_stmt
-            | dim_decl_stmt
-            | var_decl_stmt
-            | for_stmt
-            | if_stmt
-            | break_stmt
-            | continue_stmt
-            | return_stmt
-            | assign_or_expr_stmt;
+env_decl   ::= attribute_list KW_ENV IDENTIFIER LBRACE env_member* RBRACE;
+env_member ::= (DOUBLE_DOT env_expr SEMI_COLON)
+             | (IDENTIFIER (ASSIGN symbol_ref)? SEMI_COLON);
+env_expr   ::= path;
+symbol_ref ::= path;
 
-func_decl  ::= attribute_list KW_FUNC func_proto block;
+statement   ::= func_decl | struct_decl | for_stmt | if_stmt
+              | (attribute_list simple_stmt) | block_expr | SEMI_COLON;
+simple_stmt ::= dim_decl_stmt | var_decl_stmt | break_stmt | continue_stmt
+              | return_stmt | assign_or_expr_stmt;
+
+func_decl  ::= attribute_list KW_FUNC func_proto (block | SEMI_COLON);
 func_proto ::= IDENTIFIER generic_param_list? param_list (ARROW type_expr)?;
 param_list ::= LPAREN (param (COMMA param)* COMMA?)? RPAREN;
 param      ::= IDENTIFIER COLON type_expr;
@@ -23,9 +27,6 @@ param      ::= IDENTIFIER COLON type_expr;
 struct_decl ::= attribute_list KW_STRUCT IDENTIFIER generic_param_list?
                 LBRACE (field_decl COMMA?)* RBRACE;
 field_decl  ::= IDENTIFIER COLON type_expr;
-
-import_stmt ::= KW_IMPORT path SEMI_COLON;
-path        ::= IDENTIFIER (DOUBLE_COLON IDENTIFIER)*;
 
 dim_decl_stmt ::= KW_DIM dim_decl (COMMA dim_decl)* SEMI_COLON;
 dim_decl      ::= IDENTIFIER (COLON expr)? (ASSIGN expr)?;
@@ -37,20 +38,27 @@ if_stmt  ::= attribute_list KW_IF expr block (KW_ELSE (if_stmt | block))?;
 
 break_stmt          ::= KW_BREAK SEMI_COLON;
 continue_stmt       ::= KW_CONTINUE SEMI_COLON;
-return_stmt         ::= KW_RETURN expr SEMI_COLON;
-block               ::= LBRACE statement* RBRACE;
+return_stmt         ::= KW_RETURN expr? SEMI_COLON;
+block               ::= LBRACE statement* expr? RBRACE;
+block_expr          ::= attribute_list block;
 assign_or_expr_stmt ::= expr (ASSIGN expr)? SEMI_COLON;
 
-generic_param_list ::= LT generic_param (COMMA generic_param)* GT;
+generic_param_list ::= LT generic_param (COMMA generic_param)* COMMA? GT;
 generic_param      ::= IDENTIFIER (COLON type_expr)? (ASSIGN type_expr)?;
-generic_arg_list   ::= LT type_expr (COMMA type_expr)* GT;
+generic_arg_list   ::= LT type_expr (COMMA type_expr)* COMMA? GT;
 
-type_expr      ::= (primitive_type | named_type) tensor_shape?;
+type_expr      ::= ((primitive_type | named_type) type_shape?)
+                 | unit_type | tuple_type | generator_type;
 primitive_type ::= TYPE_BOOL | TYPE_CHAR | TYPE_I8 | TYPE_I16 | TYPE_I32
                  | TYPE_I64 | TYPE_F32 | TYPE_F64;
 named_type     ::= IDENTIFIER generic_arg_list?;
+unit_type      ::= LPAREN RPAREN;
+tuple_type     ::= LPAREN type_expr COMMA (type_expr (COMMA type_expr)* COMMA?)? RPAREN;
+generator_type ::= LPAREN type_expr PIPE frame_pattern RPAREN;
+frame_pattern  ::= IDENTIFIER | type_shape;
+type_shape     ::= LBRACKET (shape_item (COMMA shape_item)* COMMA?)? RBRACKET;
+shape_item     ::= (DOUBLE_DOT IDENTIFIER) | dim_expr;
 
-tensor_shape ::= LBRACKET (dim_expr (COMMA dim_expr)* COMMA?)? RBRACKET;
 dim_expr     ::= dim_term ((PLUS | MINUS) dim_term)*;
 dim_term     ::= dim_atom ((STAR | SLASH) dim_atom)*;
 dim_atom     ::= INTEGER_LITERAL | IDENTIFIER | (LPAREN dim_expr RPAREN);
@@ -78,17 +86,20 @@ primary_expr ::= INTEGER_LITERAL
                | KW_FALSE
                | IDENTIFIER
                | array_literal
+               | unit_expr
                | (LPAREN expr RPAREN)
                | (LPAREN qualified_expr RPAREN)
-               | tuple_expr;
+               | tuple_expr
+               | block_expr;
 
+unit_expr     ::= LPAREN RPAREN;
 array_literal ::= LBRACKET (qualified_expr | tensor_rows) RBRACKET;
 tensor_rows   ::= tensor_row (SEMI_COLON tensor_row)*;
 tensor_row    ::= (expr ((COMMA | " ") expr)* COMMA?)?;
 tuple_expr    ::= LPAREN expr COMMA (expr (COMMA expr)* COMMA?)? RPAREN;
 
 argument_list ::= qualified_expr | (argument (COMMA argument)* COMMA?)?;
-argument      ::= (IDENTIFIER ASSIGN)? expr;
+argument      ::= (IDENTIFIER ASSIGN)? (expr | (AT attribute_item));
 
 qualified_expr   ::= expr PIPE qualifier (COMMA qualifier)* COMMA?;
 qualifier        ::= (pattern KW_IN generator_source)
@@ -100,7 +111,7 @@ generator_source ::= expr (DOUBLE_DOT expr (KW_STEP expr)?)?;
 
 KW_FUNC     ::= "func";
 KW_STRUCT   ::= "struct";
-KW_IMPORT   ::= "import";
+KW_ENV      ::= "env";
 KW_RETURN   ::= "return";
 KW_LET      ::= "let";
 KW_DIM      ::= "dim";
@@ -127,8 +138,9 @@ FLOAT_LITERAL   ::= #'(?:0|[1-9]\\d*)\\.\\d+(?:[eE][+-]?\\d+)?|\\.\\d+(?:[eE][+-
 INTEGER_LITERAL ::= #'(?:0|[1-9]\\d*)';
 STRING_LITERAL  ::= #'"([^"\\\\]|\\\\[\\s\\S])*"';
 IDENTIFIER      ::= #'[a-zA-Z_][a-zA-Z0-9_]*';
-ATTRIBUTE_TAG   ::= #'@[a-zA-Z_][a-zA-Z0-9_]*';
 
+AT           ::= "@";
+BANG         ::= "!";
 DOT          ::= ".";
 DOUBLE_DOT   ::= "..";
 COMMA        ::= ",";

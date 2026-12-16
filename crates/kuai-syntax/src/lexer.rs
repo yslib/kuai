@@ -33,8 +33,8 @@ operator_table!(define_tokens, {
     #[token("struct")]
     KwStruct,
 
-    #[token("import")]
-    KwImport,
+    #[token("env")]
+    KwEnv,
 
     #[token("return")]
     KwReturn,
@@ -90,10 +90,11 @@ operator_table!(define_tokens, {
     // ============================================
     // 2. Attributes - the main extension point
     // ============================================
-    // Match @ followed by an identifier, such as @kernel or @swizzle_set.
-    // slice() includes the @ prefix, which can be removed during parsing.
-    #[regex(r"@[a-zA-Z_][a-zA-Z0-9_]*")]
-    Attribute,
+    #[token("@")]
+    At,
+
+    #[token("!")]
+    Bang,
 
     // ============================================
     // 3. Literals
@@ -109,7 +110,7 @@ operator_table!(define_tokens, {
     #[regex(r"(?:0|[1-9]\d*)")]
     IntegerLiteral,
 
-    // String literals (for import "path" or attribute arguments).
+    // String literals.
     #[regex(r#""([^"\\]|\\[\s\S])*""#)]
     StringLiteral,
 
@@ -125,7 +126,7 @@ operator_table!(define_tokens, {
     // 5. Symbols & Operators
     // ============================================
     #[token("..")]
-    DoubleDot, // range
+    DoubleDot, // range, shape splice or environment spread
 
     #[token("|")]
     Pipe,

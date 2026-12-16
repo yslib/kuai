@@ -1,0 +1,8 @@
+func stop() -> () { return; }
+func explicit() -> () { return (); }
+let one = ((),);
+let empty: () = {};
+let result = { @E { () } };
+let discard = { @E { () }; };
+let value = f(@A { x } + y if p else @B { z }, ());
+let cells = [{ let x = 1; x } 2; 3 { 4 }];

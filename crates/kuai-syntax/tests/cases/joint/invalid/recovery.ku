@@ -1,0 +1,9 @@
+@[A,,B] env E {
+    ..;
+    bad = f(x);
+    good;
+}
+let bad: (T, U | [N]);
+let v = { a b };
+import std::math;
+func next() {}

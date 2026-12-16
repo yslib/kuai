@@ -5,4 +5,3 @@ expression: diagnostics
 input_file: crates/kuai-syntax/tests/cases/expression/invalid/invalid_dim_decl.ku
 ---
 [Error] 8..9: Unexpected token in expression: Some(SemiColon)
-[Error] 10..10: Expected ';' after dim declaration

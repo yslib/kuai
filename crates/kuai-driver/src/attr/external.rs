@@ -103,16 +103,17 @@ fn symbol(
     if attribute.name != "extern" {
         return Err(error("unsupported function attribute; expected @extern"));
     }
-    let literal = match attribute.args.as_slice() {
-        [ast::Argument::Positional(value)] => value,
-        [ast::Argument::Named { name, value }] if interner.resolve(&name.id) == "symbol" => value,
-        _ => {
-            return Err(error(
-                "use @extern(\"symbol\") or @extern(symbol=\"symbol\"); ABI options are not supported yet",
-            ));
-        }
+    let [arg] = attribute.args.as_slice() else {
+        return Err(error(
+            "use @extern(\"symbol\") or @extern(symbol=\"symbol\"); ABI options are not supported yet",
+        ));
     };
-    let ast::Expr::Literal(ast::Literal::String(raw)) = literal else {
+    if let Some(name) = &arg.name
+        && interner.resolve(&name.id) != "symbol"
+    {
+        return Err(error("expected 'symbol' as the @extern argument name"));
+    }
+    let ast::ArgumentValue::Expr(ast::Expr::Literal(ast::Literal::String(raw))) = &arg.value else {
         return Err(error("external symbol must be a string literal"));
     };
     raw.strip_prefix('"')
@@ -124,10 +125,10 @@ fn symbol(
 
 fn value_type(ty: &ast::TypeExpr, interner: &Interner) -> Option<ValueType> {
     match ty {
-        ast::TypeExpr::Primitive(ast::PrimitiveType::Bool) => Some(ValueType::Bool),
-        ast::TypeExpr::Primitive(ast::PrimitiveType::I64) => Some(ValueType::Int),
-        ast::TypeExpr::Primitive(ast::PrimitiveType::F64) => Some(ValueType::Float),
-        ast::TypeExpr::Named { name, generics } if generics.is_empty() => {
+        ast::TypeExpr::Primitive(ast::PrimitiveType::Bool, _) => Some(ValueType::Bool),
+        ast::TypeExpr::Primitive(ast::PrimitiveType::I64, _) => Some(ValueType::Int),
+        ast::TypeExpr::Primitive(ast::PrimitiveType::F64, _) => Some(ValueType::Float),
+        ast::TypeExpr::Named { name, generics, .. } if generics.is_empty() => {
             match interner.resolve(&name.id) {
                 "Any" => Some(ValueType::Any),
                 "Unit" => Some(ValueType::Unit),
