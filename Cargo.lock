@@ -405,6 +405,17 @@ name = "kuai-ir"
 version = "0.1.0"
 
 [[package]]
+name = "kuaifmt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "pretty",
+ "syntax",
+ "tempfile",
+ "walkdir",
+]
+
+[[package]]
 name = "kurt"
 version = "0.1.0"
 dependencies = [

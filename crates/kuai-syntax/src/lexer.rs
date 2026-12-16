@@ -1,20 +1,19 @@
 use crate::operators::operator_table;
 use logos::Logos;
 
-fn line_comment(lex: &mut logos::Lexer<Token>) -> logos::Skip {
-    if let Some(len) = lex.remainder().find('\n') {
-        lex.bump(len);
-    } else {
-        lex.bump(lex.remainder().len());
-    }
-    logos::Skip
+fn line_comment(lex: &mut logos::Lexer<Token>) {
+    let rest = lex.remainder();
+    let line = rest.split_once('\n').map_or(rest, |(line, _)| line);
+    // Treat a CR run at the line boundary as trivia, including CRCRLF
+    // produced by applying Windows line-ending conversion twice.
+    lex.bump(line.trim_end_matches('\r').len());
 }
 
 // Logos needs the complete enum at derive time. Append the operator spellings
 // to the ordinary tokens and delimiters declared below.
 macro_rules! define_tokens {
     ({ $($ordinary:tt)* } $($operator:ident $symbol:literal $roles:tt)*) => {
-        #[derive(Logos, Debug, PartialEq, Clone)]
+        #[derive(Logos, Debug, PartialEq, Eq, Clone, Copy)]
         #[logos(skip r"[ \t\r\n\f]+")]
         pub enum Token {
             $($ordinary)*
@@ -156,9 +155,12 @@ operator_table!(define_tokens, {
     #[token("}")]
     RBrace,
 
-    // Comment handling (Logos ignores the matched text when the callback returns Skip).
-    #[regex(r"//", line_comment)]
+    // Keep comments visible to lossless syntax consumers. Whitespace gaps
+    // and rejected lexemes become explicit leaves in the CST token stream.
+    #[token("//", line_comment)]
     Comment,
+    Whitespace,
+    Invalid,
 });
 
 pub fn check_balanced(source: &str) -> (bool, i32) {
@@ -167,6 +169,9 @@ pub fn check_balanced(source: &str) -> (bool, i32) {
     let mut has_token = false;
 
     for token in lexer {
+        if token == Ok(Token::Comment) {
+            continue;
+        }
         has_token = true;
         match token {
             Ok(Token::LBracket) | Ok(Token::LBrace) => depth += 1,

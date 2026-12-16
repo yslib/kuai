@@ -1,0 +1,118 @@
+use syntax::ast::{Expr, StmtImpl};
+use syntax::cst::{self, Element, Kind, Node};
+use syntax::lexer::{Token, check_balanced};
+use syntax::name::Interner;
+
+fn reconstruct(node: Node<'_>, output: &mut String) {
+    let start = output.len();
+    for item in node.elements() {
+        match item {
+            Element::Node(child) => reconstruct(child, output),
+            Element::Token(t) => {
+                assert_eq!(t.span().start, output.len());
+                output.push_str(t.text());
+            }
+        }
+    }
+    assert_eq!(node.span(), start..output.len());
+    assert_eq!(node.text(), &output[start..]);
+}
+
+#[test]
+fn leaves_partition_the_source_even_after_recovery() {
+    for input in [
+        "",
+        " \t\r\n// 文件结尾",
+        " // heading\r\n@![core] \n let x = (1,); // tail\r\n ",
+        "func f(){ let x= ; }\n@A func next() {}",
+        "env E { bad = f(x,y); ..lib::a; }",
+        "let x = [  ; ;  ]; f(,);  // missing argument",
+        "let x = ☃ ; broken( \n  @[\n",
+        "let y: Wrapper<(T | [M, ]\n; @",
+    ] {
+        let parsed = cst::parse(input);
+        let tree = parsed.output.unwrap();
+        let mut text = String::new();
+        reconstruct(tree.root(), &mut text);
+        assert_eq!(text, input);
+        assert_eq!(tree.tokens().map(|t| t.text()).collect::<String>(), input);
+    }
+}
+
+#[test]
+fn comments_are_trivia_except_inside_literals() {
+    let input = " // 注释\r\nf(name // arg\n = \"// text\"); // last";
+    let tree = cst::parse(input).output.unwrap();
+    let comments: Vec<_> = tree
+        .tokens()
+        .filter(|t| t.kind() == Token::Comment)
+        .map(|t| t.text())
+        .collect();
+    assert_eq!(comments, ["// 注释", "// arg", "// last"]);
+    assert_eq!(check_balanced("// ]}"), (false, 0));
+    assert_eq!(check_balanced("[ // ]"), (false, 1));
+    assert_eq!(check_balanced("[] // {"), (true, 0));
+}
+
+#[test]
+fn pratt_wraps_the_lhs_and_only_lowering_discards_parens() {
+    let input = "let v = @A { (x) }[i].field + -2 * y;";
+    let parsed = cst::parse(input);
+    assert!(parsed.is_ok());
+    let tree = parsed.output.unwrap();
+    let select = |kind| tree.postorder().find(|n| n.kind() == kind).unwrap();
+    assert_eq!(select(Kind::Index).text(), "@A { (x) }[i]");
+    assert_eq!(select(Kind::Member).text(), "@A { (x) }[i].field");
+    assert_eq!(select(Kind::Parens).text(), "(x)");
+    assert_eq!(select(Kind::Tail).text(), "(x)");
+    assert_eq!(select(Kind::Negate).text(), "-2");
+    let mut interner = Interner::new();
+    let ast = tree.lower(&mut interner);
+    let StmtImpl::VarDecl(v) = &ast.stmts[0].stmt else {
+        panic!()
+    };
+    let Some(Expr::Binary { left, right, .. }) = &v.init else {
+        panic!()
+    };
+    assert!(matches!(**left, Expr::MemberAccess { .. }));
+    assert!(matches!(**right, Expr::Binary { .. }));
+    assert_eq!(interner.resolve(&v.name.id), "v");
+}
+
+#[test]
+fn semicolon_changes_block_structure() {
+    let tail = cst::parse("func f(){ { x } }").output.unwrap();
+    let stmt = cst::parse("func f(){ { x }; }").output.unwrap();
+    assert!(!tail.same_structure(&stmt));
+    assert_eq!(
+        tail.postorder().filter(|n| n.kind() == Kind::Tail).count(),
+        2
+    );
+    assert_eq!(
+        stmt.postorder().filter(|n| n.kind() == Kind::Tail).count(),
+        1
+    );
+}
+
+#[test]
+fn assignment_and_its_attributed_operand_have_distinct_spans() {
+    let source = "@A(x = { 1 }) { x }.field = v;";
+    let parsed = cst::parse(source);
+    assert!(parsed.is_ok(), "{:?}", parsed.diagnostics);
+    let module = parsed.output.unwrap().lower(&mut Interner::new());
+    let stmt = &module.stmts[0];
+    let StmtImpl::Assignment {
+        target: Expr::MemberAccess { target, .. },
+        span,
+        ..
+    } = &stmt.stmt
+    else {
+        panic!()
+    };
+    let Expr::Block(block) = &**target else {
+        panic!()
+    };
+    assert_eq!(&source[stmt.span.clone()], source);
+    assert_eq!(&source[span.clone()], "{ x }.field = v");
+    assert_eq!(&source[block.span.clone()], "@A(x = { 1 }) { x }");
+}

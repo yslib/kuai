@@ -17,3 +17,20 @@ This is my personal project that has no goal, no roadmap, just for fun.
 | Windows | x86_64 | MSVC v143 (VS 2022) | ✓ | NVCC 13.2 + MSVC v143 | [![Windows x64](https://github.com/yslib/kuai/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/yslib/kuai/actions/workflows/windows.yml?query=branch%3Amain+event%3Apush) |
 
 CPU vendors use the host compiler. CPU and CUDA can be enabled separately or together.
+
+## Formatting Kuai source
+
+Install the standalone `kuaifmt` command from the repository root with a
+Rust toolchain. It builds independently of the C++ and CUDA runtimes.
+
+```sh
+cargo install --locked --path kuaifmt
+kuaifmt --stdout example.ku
+kuaifmt example.ku
+kuaifmt --check src/
+kuaifmt - < example.ku
+```
+
+With no paths, `kuaifmt` reads stdin and writes stdout. A file or directory
+is formatted in place by default. See the [formatter guide](kuaifmt/README.md)
+for editor integration, formatting rules, exit codes and the shared syntax tree.

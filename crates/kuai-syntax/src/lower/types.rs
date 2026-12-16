@@ -1,0 +1,101 @@
+use super::*;
+
+impl Lower<'_> {
+    pub(super) fn generics(&mut self, node: Node<'_>) -> Vec<GenericParam> {
+        node.find(K::GenericParameters)
+            .into_iter()
+            .flat_map(Node::children)
+            .map(|param| GenericParam {
+                name: self.ident(param.child(0)),
+                bound: param
+                    .punctuation(Token::Colon)
+                    .map(|_| self.ty(param.child(1))),
+                default_type: param
+                    .punctuation(Token::Assign)
+                    .map(|_| self.ty(param.children().next_back().unwrap())),
+                span: param.span(),
+            })
+            .collect()
+    }
+
+    pub(super) fn type_arguments(&mut self, node: Node<'_>) -> Vec<TypeExpr> {
+        node.find(K::GenericArguments)
+            .into_iter()
+            .flat_map(Node::children)
+            .map(|n| self.ty(n))
+            .collect()
+    }
+
+    pub(super) fn ty(&mut self, node: Node<'_>) -> TypeExpr {
+        let span = node.span();
+        match node.kind() {
+            K::UnitType => TypeExpr::Unit(span),
+            K::PrimitiveType => {
+                let token = node.tokens().next().unwrap().kind();
+                TypeExpr::Primitive(PrimitiveType::from_token(&token).unwrap(), span)
+            }
+            K::NamedType => TypeExpr::Named {
+                name: self.ident(node.child(0)),
+                generics: self.type_arguments(node),
+                span,
+            },
+            K::TensorType => TypeExpr::Tensor {
+                base: Box::new(self.ty(node.child(0))),
+                shape: self.shape(node.child(1)),
+                span,
+            },
+            K::TupleType => TypeExpr::Tuple {
+                items: node.children().map(|n| self.ty(n)).collect(),
+                span,
+            },
+            K::GeneratorType => {
+                let cell = Box::new(self.ty(node.child(0)));
+                let frame = node.child(1);
+                let frame = match frame.kind() {
+                    K::Hole => FramePattern::Wildcard(frame.span()),
+                    K::Name => FramePattern::Named(self.ident(frame)),
+                    K::Shape => FramePattern::Shape(self.shape(frame)),
+                    _ => FramePattern::Error(frame.span()),
+                };
+                TypeExpr::Generator { cell, frame, span }
+            }
+            _ => TypeExpr::Error { span },
+        }
+    }
+
+    fn shape(&mut self, node: Node<'_>) -> TypeShape {
+        let items = node
+            .children()
+            .map(|n| match n.kind() {
+                K::Splice => ShapeItem::Splice {
+                    name: self.ident(n.child(0)),
+                    span: n.span(),
+                },
+                K::Hole => ShapeItem::Hole(n.span()),
+                K::Extent => ShapeItem::Extent {
+                    expr: self.dim(n.child(0)),
+                    span: n.span(),
+                },
+                _ => ShapeItem::Error(n.span()),
+            })
+            .collect();
+        TypeShape {
+            items,
+            span: node.span(),
+        }
+    }
+
+    fn dim(&mut self, node: Node<'_>) -> DimExpr {
+        match node.kind() {
+            K::DimInt => DimExpr::Int(node.text().parse().expect("validated extent")),
+            K::Name => DimExpr::Name(self.ident(node)),
+            K::DimParens => self.dim(node.child(0)),
+            K::DimBinary(op) => DimExpr::Binary {
+                left: Box::new(self.dim(node.child(0))),
+                op,
+                right: Box::new(self.dim(node.child(1))),
+            },
+            _ => DimExpr::Error(node.span()),
+        }
+    }
+}

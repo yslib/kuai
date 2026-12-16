@@ -6,7 +6,8 @@ use syntax::parser::Parser;
 #[test]
 fn test_hir() {
     insta::glob!("cases/**/*.ku", |path| {
-        let source = std::fs::read_to_string(path).unwrap();
+        // Diagnostic snapshots use byte offsets in the LF source stored in Git.
+        let source = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
         let mut interner = Interner::new();
         let parsed = Parser::new(&source, &mut interner).parse();
         assert!(

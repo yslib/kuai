@@ -4,6 +4,7 @@ name = "kuai"
 members = [
 "crates/*",
 "kuai",
+"kuaifmt",
 "xtask",
 ]
 default-members = ["crates/*", "kuai"]
