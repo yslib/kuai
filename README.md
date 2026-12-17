@@ -34,3 +34,9 @@ kuaifmt - < example.ku
 With no paths, `kuaifmt` reads stdin and writes stdout. A file or directory
 is formatted in place by default. See the [formatter guide](kuaifmt/README.md)
 for editor integration, formatting rules, exit codes and the shared syntax tree.
+
+## Language server
+
+Run `cargo install --locked --path kuai-lsp` and configure your editor to
+start `kuai-lsp` over stdio for `.ku` files. It supports whole-document
+formatting with the current buffer contents.
