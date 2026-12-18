@@ -442,6 +442,7 @@ dependencies = [
  "lsp-server",
  "lsp-types",
  "serde_json",
+ "syntax",
 ]
 
 [[package]]
