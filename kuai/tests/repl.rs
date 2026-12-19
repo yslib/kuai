@@ -29,8 +29,6 @@ fn repl(source: &str) -> (String, String) {
     (
         String::from_utf8(output.stdout)
             .unwrap()
-            .replace(">> ", "")
-            .replace(".. ", "")
             .replace("\r\n", "\n"),
         String::from_utf8(output.stderr).unwrap(),
     )
@@ -57,7 +55,7 @@ fn repl_reports_the_first_source_error_once_and_recovers() {
 fn repl_keeps_variables_and_external_declarations() {
     let (out, err) = repl(include_str!("cases/repl/state.ku"));
     assert!(err.is_empty(), "{err}");
-    assert!(out.contains("41\n7\n"), "{out}");
+    assert_eq!(out, "41\n7\n");
 }
 
 #[test]

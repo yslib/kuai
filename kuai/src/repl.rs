@@ -4,39 +4,63 @@ use miette::IntoDiagnostic;
 use rustyline::error::ReadlineError;
 use rustyline::{
     Cmd, ConditionalEventHandler, Config, DefaultEditor, EditMode, Event, EventContext,
-    EventHandler, KeyCode, KeyEvent, Modifiers, RepeatCount,
+    EventHandler, KeyCode, KeyEvent, Modifiers, Movement, RepeatCount,
 };
-use std::io;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::io::{self, IsTerminal};
+use std::sync::{Arc, Mutex};
 
-fn print_banner() {
-    let version = env!("CARGO_PKG_VERSION");
-    println!("╔══════════════════════════════════════════════════════════════════════════╗");
-    println!("║                                                                          ║");
-    println!(
-        "║                         🚀 Kuai REPL v{:<7}                            ║",
-        version
-    );
-    println!("║                                                                          ║");
-    println!("║   • Type expressions to evaluate                                         ║");
-    println!("║   • Ctrl-D / Ctrl-C to exit                                              ║");
-    println!("║                                                                          ║");
-    println!("╚══════════════════════════════════════════════════════════════════════════╝");
+#[derive(Default)]
+enum Input {
+    #[default]
+    Typed,
+    Paste,
+    Editor {
+        left: String,
+        right: String,
+    },
+    Exit,
 }
 
-// An editor paste has an explicit end, even for a one-line selection.
-// Return None so rustyline still performs its normal paste handling.
-struct Paste(Arc<AtomicBool>);
+#[derive(Clone, Default)]
+struct Keys(Arc<Mutex<Input>>);
 
-impl ConditionalEventHandler for Paste {
-    fn handle(&self, _: &Event, _: RepeatCount, _: bool, ctx: &EventContext<'_>) -> Option<Cmd> {
-        if ctx.line().is_empty() {
-            self.0.store(true, Ordering::Relaxed);
+impl ConditionalEventHandler for Keys {
+    fn handle(
+        &self,
+        event: &Event,
+        _: RepeatCount,
+        _: bool,
+        ctx: &EventContext<'_>,
+    ) -> Option<Cmd> {
+        let mut input = self.0.lock().unwrap();
+        match event.get(0)? {
+            KeyEvent(KeyCode::Char('D'), Modifiers::CTRL) => {
+                // Vi mode would otherwise submit a nonempty line on Ctrl-D.
+                *input = Input::Exit;
+                Some(Cmd::Interrupt)
+            }
+            KeyEvent(KeyCode::Char(']'), Modifiers::CTRL) => {
+                // kuai.nvim sends Ctrl-] before its bracketed paste. Suspend
+                // the draft before rustyline inserts or echoes any source.
+                if ctx.line().is_empty() {
+                    *input = Input::Paste;
+                    return Some(Cmd::Noop);
+                }
+                let (left, right) = ctx.line().split_at(ctx.pos());
+                *input = Input::Editor {
+                    left: left.to_owned(),
+                    right: right.to_owned(),
+                };
+                Some(Cmd::Kill(Movement::WholeBuffer))
+            }
+            KeyEvent(KeyCode::BracketedPasteStart, _) if ctx.line().is_empty() => {
+                if matches!(*input, Input::Typed) {
+                    *input = Input::Paste;
+                }
+                None
+            }
+            _ => None,
         }
-        None
     }
 }
 
@@ -64,22 +88,40 @@ pub fn run(mut session: Session) -> miette::Result<()> {
         .edit_mode(EditMode::Vi)
         .build();
     let mut rl = DefaultEditor::with_config(config).into_diagnostic()?;
-    let pasted = Arc::new(AtomicBool::new(false));
-    rl.bind_sequence(
+    let keys = Keys::default();
+    for key in [
+        KeyEvent::ctrl('D'),
+        KeyEvent::ctrl(']'),
         KeyEvent(KeyCode::BracketedPasteStart, Modifiers::NONE),
-        EventHandler::Conditional(Box::new(Paste(pasted.clone()))),
-    );
-    let _ = rl.load_history("history.txt");
-    print_banner();
+    ] {
+        rl.bind_sequence(key, EventHandler::Conditional(Box::new(keys.clone())));
+    }
+    let interactive = io::stdin().is_terminal();
+    if interactive {
+        let _ = rl.load_history("history.txt");
+        println!("Kuai {}", env!("CARGO_PKG_VERSION"));
+    }
 
     // Keep the latest diagnostics so EOF can report them without re-evaluating.
     let mut pending: Option<(String, Evaluation)> = None;
+    let mut draft: Option<(String, String)> = None;
     loop {
-        let prompt = if pending.is_some() { ".. " } else { ">> " };
-        pasted.store(false, Ordering::Relaxed);
-        let line = match rl.readline(prompt) {
+        let prompt = if !interactive {
+            ""
+        } else if pending.is_some() {
+            ".. "
+        } else {
+            ">> "
+        };
+        let read = match draft.take() {
+            Some((ref left, ref right)) => rl.readline_with_initial(prompt, (left, right)),
+            None => rl.readline(prompt),
+        };
+        let input = std::mem::take(&mut *keys.0.lock().unwrap());
+        let line = match read {
             Ok(line) => line,
-            Err(ReadlineError::Interrupted) if pending.is_some() => {
+            Err(ReadlineError::Interrupted) if matches!(input, Input::Exit) => break,
+            Err(ReadlineError::Interrupted) => {
                 pending = None;
                 continue;
             }
@@ -89,10 +131,12 @@ pub fn run(mut session: Session) -> miette::Result<()> {
                 }
                 break;
             }
-            Err(ReadlineError::Interrupted) => break,
             Err(error) => return Err(error).into_diagnostic(),
         };
-        let pasted = pasted.load(Ordering::Relaxed);
+        let pasted = matches!(input, Input::Paste | Input::Editor { .. });
+        if let Input::Editor { left, right } = input {
+            draft = Some((left, right));
+        }
         let source = if pasted {
             line
         } else if let Some((mut buffer, _)) = pending.take() {
@@ -112,9 +156,13 @@ pub fn run(mut session: Session) -> miette::Result<()> {
             pending = Some((source, evaluation));
             continue;
         }
-        rl.add_history_entry(source.as_str()).ok();
+        if interactive {
+            rl.add_history_entry(source.as_str()).ok();
+        }
         report(&source, evaluation)?;
     }
-    rl.save_history("history.txt").ok();
+    if interactive {
+        rl.save_history("history.txt").ok();
+    }
     Ok(())
 }
