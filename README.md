@@ -20,11 +20,11 @@ CPU vendors use the host compiler. CPU and CUDA can be enabled separately or tog
 
 ## Formatting Kuai source
 
-Install the standalone `kuaifmt` command from the repository root with a
-Rust toolchain. It builds independently of the C++ and CUDA runtimes.
+Install [kuaifmt](https://github.com/yslib/kuaifmt) with Cargo. It builds
+independently of the C++ and CUDA runtimes.
 
 ```sh
-cargo install --locked --path kuaifmt
+cargo install --locked --git https://github.com/yslib/kuaifmt.git kuaifmt
 kuaifmt --stdout example.ku
 kuaifmt example.ku
 kuaifmt --check src/
@@ -32,11 +32,17 @@ kuaifmt - < example.ku
 ```
 
 With no paths, `kuaifmt` reads stdin and writes stdout. A file or directory
-is formatted in place by default. See the [formatter guide](kuaifmt/README.md)
-for editor integration, formatting rules, exit codes and the shared syntax tree.
+is formatted in place by default.
 
 ## Language server
 
-Run `cargo install --locked --path kuai-lsp` and configure your editor to
-start `kuai-lsp` over stdio for `.ku` files. It supports whole-document
-formatting with the current buffer contents.
+Install [kuai-lsp](https://github.com/yslib/kuai-lsp) and configure your
+editor to start `kuai-lsp` over stdio for `.ku` files.
+
+```sh
+cargo install --locked --git https://github.com/yslib/kuai-lsp.git kuai-lsp
+```
+
+The server offers syntax diagnostics, document symbols, folding, selection
+ranges and whole-buffer formatting. The default build embeds the formatter
+library, so editor users can install the server alone.
