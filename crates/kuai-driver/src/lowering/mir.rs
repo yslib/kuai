@@ -1,9 +1,12 @@
 //! Lower structured control flow from a read-only HIR into a MIR builder.
-use kuai_ir::{BinaryOp, Value, hir, mir};
+use kuai_ir::{BinaryOp, Constant, hir, mir};
 use std::collections::HashMap;
 
 pub fn lower(source: &hir::Program) -> mir::Program {
     let mut program = mir::Program {
+        globals: source.globals.clone(),
+        imports: source.imports.clone(),
+        declarations: source.declarations.clone(),
         functions: source.functions.clone(),
         tensor_payloads: source.tensor_payloads.clone(),
         ..Default::default()
@@ -62,6 +65,7 @@ impl Lowerer<'_, '_> {
             }
             hir::Expression::Constant(value) => self.builder.constant(value.clone()),
             hir::Expression::TensorLiteral(payload) => self.builder.load_tensor(*payload),
+            hir::Expression::Global(global) => self.builder.load_global(*global),
             hir::Expression::Local(local) => self.builder.copy(self.locals[local]),
             hir::Expression::Negate(operand) => {
                 let operand = self.expression_inner(*operand, values);
@@ -84,6 +88,10 @@ impl Lowerer<'_, '_> {
                 break;
             }
             match statement {
+                hir::Statement::StoreGlobal { global, value } => {
+                    let src = self.expression(*value);
+                    self.builder.store_global(*global, src);
+                }
                 hir::Statement::Assign { local, value } => {
                     let src = self.expression(*value);
                     self.builder.assign(self.locals[local], src);
@@ -153,7 +161,7 @@ impl Lowerer<'_, '_> {
         let local = self.locals[&local];
         self.builder.check_range(start, end, step);
         self.builder.assign(local, start);
-        let zero = self.builder.constant(Value::Int(0));
+        let zero = self.builder.constant(Constant::Int(0));
         let ascending = self.builder.binary(BinaryOp::Greater, step, zero);
 
         let direction = self.builder.block();

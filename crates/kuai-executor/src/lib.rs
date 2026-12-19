@@ -3,14 +3,19 @@
 mod binary;
 mod native;
 pub mod runtime;
+mod value;
 mod vendor;
 
-use kuai_ir::storage::Idx;
+pub use value::Value;
+
+use kuai_ir::global::GlobalId;
+use kuai_ir::storage::{Idx, IndexVec};
 use runtime::Runtime;
+use std::collections::HashMap;
 use std::fmt;
 
+use kuai_ir::Operation;
 use kuai_ir::opcode::{Instruction, Program, Register};
-use kuai_ir::{Operation, Value};
 
 #[derive(Debug)]
 pub struct RuntimeError {
@@ -26,22 +31,35 @@ impl fmt::Display for RuntimeError {
 
 impl std::error::Error for RuntimeError {}
 
-/// Bind externals and configured vendor builtins before executing with fresh registers.
-/// Binding failures are reported at pc zero, before any instruction executes.
+/// Execute a standalone script with fresh registers. Explicit externals bind
+/// before execution. Binary operations resolve vendor builtins on first use.
 pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, RuntimeError> {
-    let mut binary_ops = program
-        .instructions
-        .iter()
-        .filter_map(|instruction| match instruction {
-            Instruction::Operation(Operation::Binary { op, .. }) => Some(*op),
-            _ => None,
-        })
-        .peekable();
+    execute_in(program, runtime, &mut HashMap::new(), || {})
+}
+
+struct GlobalView<'a> {
+    names: &'a IndexVec<GlobalId, String>,
+    values: &'a mut HashMap<String, Value>,
+}
+
+/// Publish the submission's declarations after successful binding, before
+/// executing even the first instruction. A runtime error does not undo writes.
+pub fn execute_in(
+    program: &Program,
+    runtime: &mut Runtime<'_>,
+    values: &mut HashMap<String, Value>,
+    on_bound: impl FnOnce(),
+) -> Result<Value, RuntimeError> {
+    // Explicit externals must bind before execution. A binary opcode alone
+    // does not tell us whether the selected branch and operand types need Kurt.
+    let compute = runtime.compute.clone();
     let needs_vendor =
-        native::validate(program.functions.iter()).map_err(|cause| error(0, cause))?;
-    let instance = if needs_vendor || binary_ops.peek().is_some() {
-        runtime
-            .compute_instance()
+        native::validate(runtime, program.functions.iter()).map_err(|cause| error(0, cause))?;
+    let instance = if needs_vendor {
+        compute
+            .as_ref()
+            .map(runtime::Compute::instance)
+            .transpose()
             .map_err(|cause| error(0, cause))?
     } else {
         None
@@ -49,14 +67,15 @@ pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, Ru
     let functions = program
         .functions
         .iter()
-        .map(|declaration| native::bind(declaration, instance.as_ref()))
+        .map(|declaration| native::bind(declaration, instance))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|cause| error(0, cause))?;
-    let mut builtins = instance
-        .as_ref()
-        .map(|instance| vendor::Builtins::bind(instance, binary_ops))
-        .transpose()
-        .map_err(|cause| error(0, cause))?;
+    let mut builtins = compute.as_ref().map(vendor::Builtins::new);
+    on_bound();
+    let mut globals = GlobalView {
+        names: &program.globals,
+        values,
+    };
     let mut registers = vec![None; program.register_count];
     let mut pc = 0;
     loop {
@@ -69,6 +88,7 @@ pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, Ru
                 execute_operation(
                     operation,
                     &mut registers,
+                    &mut globals,
                     pc,
                     runtime,
                     &functions,
@@ -105,13 +125,37 @@ pub fn execute(program: &Program, runtime: &mut Runtime<'_>) -> Result<Value, Ru
 fn execute_operation(
     operation: &Operation<Register>,
     registers: &mut [Option<Value>],
+    globals: &mut GlobalView<'_>,
     pc: usize,
     runtime: &mut Runtime<'_>,
     functions: &[native::BoundFunction<'_>],
     builtins: Option<&mut vendor::Builtins<'_>>,
 ) -> Result<(), RuntimeError> {
     match operation {
-        Operation::Constant { dst, value } => write(registers, *dst, value.clone(), pc),
+        Operation::Constant { dst, value } => {
+            write(registers, *dst, Value::from_constant(value), pc)
+        }
+        Operation::LoadGlobal { dst, global } => {
+            let name = globals
+                .names
+                .get(*global)
+                .ok_or_else(|| error(pc, "invalid global index"))?;
+            let value = globals
+                .values
+                .get(name)
+                .ok_or_else(|| error(pc, format!("undefined variable '{name}'")))?;
+            write(registers, *dst, value.clone(), pc)
+        }
+        Operation::StoreGlobal { global, src } => {
+            let name = globals
+                .names
+                .get(*global)
+                .ok_or_else(|| error(pc, "invalid global index"))?;
+            globals
+                .values
+                .insert(name.clone(), read(registers, *src, pc)?.clone());
+            Ok(())
+        }
         Operation::LoadTensor { .. } => Err(error(pc, "tensor execution is not supported yet")),
         Operation::Copy { dst, src } => {
             let value = read(registers, *src, pc)?.clone();

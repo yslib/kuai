@@ -1,6 +1,7 @@
 //! Linear instructions with stage-local registers and symbolic labels.
 use crate::Operation;
 use crate::function::{ExternalFunction, FunctionId};
+use crate::global::{GlobalId, Import};
 use crate::storage::{Idx, IndexVec};
 use crate::tensor::{TensorPayload, TensorPayloadId};
 use std::fmt;
@@ -37,6 +38,10 @@ impl Idx for RegisterId {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
+    pub globals: IndexVec<GlobalId, String>,
+    pub imports: Vec<Import>,
+    /// Script names of external functions to publish after successful binding.
+    pub declarations: Vec<(String, FunctionId)>,
     pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub registers: IndexVec<RegisterId, ()>,

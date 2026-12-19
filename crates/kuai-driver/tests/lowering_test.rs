@@ -1,5 +1,7 @@
 use driver::lowering;
-use kuai_ir::{BinaryOp, Operation, Value, hir, lir, mir};
+use kuai_executor::Value;
+use kuai_executor::runtime::{Io, Resources, Runtime};
+use kuai_ir::{BinaryOp, Constant, Operation, hir, lir, mir};
 
 fn execute(program: &mir::Program) -> (Value, String) {
     let linear = lowering::lir::lower(program);
@@ -7,10 +9,9 @@ fn execute(program: &mir::Program) -> (Value, String) {
     let mut output = Vec::new();
     let value = kuai_executor::execute(
         &encoded,
-        &mut kuai_executor::runtime::Runtime::new(
-            &mut std::io::empty(),
-            &mut output,
-            &mut std::io::sink(),
+        &mut Runtime::new(
+            &mut Resources::default(),
+            &mut Io::new(&mut std::io::empty(), &mut output, &mut std::io::sink()),
         ),
     )
     .unwrap();
@@ -23,8 +24,8 @@ fn shared_expression_lowers_to_one_definition_and_two_uses() {
     let root = source.body;
     {
         let mut builder = hir::Builder::new(&mut source);
-        let a = builder.constant(Value::Int(2));
-        let b = builder.constant(Value::Int(3));
+        let a = builder.constant(Constant::Int(2));
+        let b = builder.constant(Constant::Int(3));
         let sum = builder.binary(BinaryOp::Add, a, b);
         let square = builder.binary(BinaryOp::Multiply, sum, sum);
         builder.append(root, hir::Statement::Return(square));
@@ -69,7 +70,7 @@ fn shared_local_read_is_reevaluated_after_assignment() {
     {
         let mut builder = hir::Builder::new(&mut source);
         let local = builder.local();
-        let first = builder.constant(Value::Int(2));
+        let first = builder.constant(Constant::Int(2));
         builder.append(
             root,
             hir::Statement::Assign {
@@ -86,7 +87,7 @@ fn shared_local_read_is_reevaluated_after_assignment() {
         });
         let printed = builder.call(function, &[square]);
         builder.append(root, hir::Statement::Evaluate(printed));
-        let second = builder.constant(Value::Int(3));
+        let second = builder.constant(Constant::Int(3));
         builder.append(
             root,
             hir::Statement::Assign {
@@ -111,7 +112,7 @@ fn entry_block_is_independent_of_storage_order() {
         builder.ret(None);
         entry = builder.block();
         builder.switch_to(entry);
-        let value = builder.constant(Value::Int(7));
+        let value = builder.constant(Constant::Int(7));
         builder.ret(Some(value));
     }
     source.entry = entry;
@@ -119,10 +120,9 @@ fn entry_block_is_independent_of_storage_order() {
     assert_eq!(
         kuai_executor::execute(
             &program,
-            &mut kuai_executor::runtime::Runtime::new(
-                &mut std::io::empty(),
-                &mut Vec::new(),
-                &mut std::io::sink()
+            &mut Runtime::new(
+                &mut Resources::default(),
+                &mut Io::new(&mut std::io::empty(), &mut Vec::new(), &mut std::io::sink())
             )
         )
         .unwrap(),

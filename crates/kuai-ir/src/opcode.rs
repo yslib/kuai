@@ -3,6 +3,7 @@
 //! to the executor; the plan has no dependency on compiler storage.
 use crate::Operation;
 use crate::function::{ExternalFunction, FunctionId};
+use crate::global::{GlobalId, Import};
 use crate::storage::IndexVec;
 use crate::tensor::{TensorPayload, TensorPayloadId};
 
@@ -10,6 +11,10 @@ pub type Register = usize;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Program {
+    pub globals: IndexVec<GlobalId, String>,
+    pub imports: Vec<Import>,
+    /// Script names of external functions to publish after successful binding.
+    pub declarations: Vec<(String, FunctionId)>,
     pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub register_count: usize,

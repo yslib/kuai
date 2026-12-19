@@ -1,8 +1,9 @@
 //! Resolved, structured control flow with flat, body-owned expression/block tables.
 use crate::function::{ExternalFunction, FunctionId};
+use crate::global::{GlobalId, Import};
 use crate::storage::{Idx, IndexVec};
 use crate::tensor::{TensorPayload, TensorPayloadId};
-use crate::{BinaryOp, Value};
+use crate::{BinaryOp, Constant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LocalId(u32);
@@ -42,6 +43,10 @@ impl Idx for BlockId {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
+    pub globals: IndexVec<GlobalId, String>,
+    pub imports: Vec<Import>,
+    /// Script names of external functions to publish after successful binding.
+    pub declarations: Vec<(String, FunctionId)>,
     pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub locals: IndexVec<LocalId, ()>,
@@ -55,6 +60,9 @@ impl Default for Program {
         let mut blocks = IndexVec::new();
         let body = blocks.push(Block::default());
         Self {
+            globals: IndexVec::new(),
+            imports: Vec::new(),
+            declarations: Vec::new(),
             functions: IndexVec::new(),
             tensor_payloads: IndexVec::new(),
             locals: IndexVec::new(),
@@ -76,9 +84,10 @@ pub enum Expression {
         function: FunctionId,
         args: Vec<ExprId>,
     },
-    Constant(Value),
+    Constant(Constant),
     TensorLiteral(TensorPayloadId),
     Local(LocalId),
+    Global(GlobalId),
     Negate(ExprId),
     Binary {
         op: BinaryOp,
@@ -89,6 +98,10 @@ pub enum Expression {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Statement {
+    StoreGlobal {
+        global: GlobalId,
+        value: ExprId,
+    },
     Assign {
         local: LocalId,
         value: ExprId,
@@ -125,6 +138,12 @@ impl<'a> Builder<'a> {
     pub fn external(&mut self, declaration: ExternalFunction) -> FunctionId {
         self.program.functions.push(declaration)
     }
+    pub fn import(&mut self, import: Import) {
+        self.program.imports.push(import);
+    }
+    pub fn declare_external(&mut self, name: &str, function: FunctionId) {
+        self.program.declarations.push((name.to_owned(), function));
+    }
     pub fn call(&mut self, function: FunctionId, args: &[ExprId]) -> ExprId {
         self.program.expressions.push(Expression::Call {
             function,
@@ -134,7 +153,7 @@ impl<'a> Builder<'a> {
     pub fn block(&mut self) -> BlockId {
         self.program.blocks.push(Block::default())
     }
-    pub fn constant(&mut self, value: Value) -> ExprId {
+    pub fn constant(&mut self, value: Constant) -> ExprId {
         self.program.expressions.push(Expression::Constant(value))
     }
     pub fn tensor_literal(&mut self, payload: TensorPayload) -> ExprId {
@@ -142,6 +161,12 @@ impl<'a> Builder<'a> {
         self.program
             .expressions
             .push(Expression::TensorLiteral(payload))
+    }
+    pub fn global(&mut self, name: &str) -> GlobalId {
+        self.program.globals.push(name.to_owned())
+    }
+    pub fn read_global(&mut self, global: GlobalId) -> ExprId {
+        self.program.expressions.push(Expression::Global(global))
     }
     pub fn read_local(&mut self, local: LocalId) -> ExprId {
         self.program.expressions.push(Expression::Local(local))

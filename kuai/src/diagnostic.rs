@@ -1,6 +1,6 @@
 //! Terminal presentation of driver diagnostics.
 
-use driver::diagnostic::Diagnostic;
+use kuai_session::Diagnostic;
 use miette::{LabeledSpan, SourceSpan};
 use thiserror::Error;
 
@@ -36,4 +36,9 @@ pub fn render_as_miette(
             .collect(),
         src: miette::NamedSource::new(filename, source),
     }
+}
+
+pub fn report(diagnostic: &Diagnostic, source: &str) {
+    let adapter = render_as_miette(diagnostic, "stdin".into(), source.to_owned());
+    eprintln!("{:?}", miette::Report::new(adapter));
 }

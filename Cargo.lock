@@ -380,9 +380,7 @@ name = "kuai"
 version = "0.1.0"
 dependencies = [
  "clap",
- "driver",
- "kuai-executor",
- "kuai-ir",
+ "kuai-session",
  "kurt",
  "logos",
  "miette",
@@ -403,6 +401,15 @@ dependencies = [
 [[package]]
 name = "kuai-ir"
 version = "0.1.0"
+
+[[package]]
+name = "kuai-session"
+version = "0.1.0"
+dependencies = [
+ "driver",
+ "kuai-executor",
+ "kuai-ir",
+]
 
 [[package]]
 name = "kurt"

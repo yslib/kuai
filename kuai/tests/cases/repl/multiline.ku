@@ -1,0 +1,6 @@
+let x =
+    15;
+if true {
+    x = 21;
+}
+return x;

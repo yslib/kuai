@@ -1,6 +1,7 @@
 //! Adapt binary operations to the script's value rules.
+use crate::Value;
 use crate::vendor::{Builtins, decode, symbol};
-use kuai_ir::{BinaryOp, Value};
+use kuai_ir::BinaryOp;
 use kurt::{PrimitiveType, ScalarValue};
 
 pub(crate) fn execute(

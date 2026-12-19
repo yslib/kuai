@@ -1,5 +1,4 @@
 //! Program-owned external declarations, shared unchanged by the lowering stages.
-use crate::Value;
 use crate::storage::Idx;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -22,20 +21,6 @@ pub enum ValueType {
     Float,
     Bool,
     String,
-}
-
-impl ValueType {
-    pub fn accepts(self, value: &Value) -> bool {
-        matches!(
-            (self, value),
-            (Self::Any, _)
-                | (Self::Unit, Value::Unit)
-                | (Self::Int, Value::Int(_))
-                | (Self::Float, Value::Float(_))
-                | (Self::Bool, Value::Bool(_))
-                | (Self::String, Value::String(_))
-        )
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

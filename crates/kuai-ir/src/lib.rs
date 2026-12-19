@@ -3,6 +3,7 @@
 pub mod expr;
 pub mod expr_abi;
 pub mod function;
+pub mod global;
 pub mod hir;
 pub mod lir;
 pub mod mir;
@@ -10,27 +11,17 @@ pub mod opcode;
 pub mod storage;
 pub mod tensor;
 use function::FunctionId;
+use global::GlobalId;
 use tensor::TensorPayloadId;
 
+/// Immutable scalar data embedded in a program.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Value {
+pub enum Constant {
     Unit,
     Int(i64),
     Float(f64),
     Bool(bool),
     String(String),
-}
-
-impl std::fmt::Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unit => write!(f, "()"),
-            Self::Int(value) => value.fmt(f),
-            Self::Float(value) => value.fmt(f),
-            Self::Bool(value) => value.fmt(f),
-            Self::String(value) => value.fmt(f),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -52,7 +43,15 @@ pub enum BinaryOp {
 pub enum Operation<Register> {
     Constant {
         dst: Register,
-        value: Value,
+        value: Constant,
+    },
+    LoadGlobal {
+        dst: Register,
+        global: GlobalId,
+    },
+    StoreGlobal {
+        global: GlobalId,
+        src: Register,
     },
     LoadTensor {
         dst: Register,
@@ -92,6 +91,14 @@ impl<R: Copy> Operation<R> {
             Self::Constant { dst, value } => Operation::Constant {
                 dst: map(*dst),
                 value: value.clone(),
+            },
+            Self::LoadGlobal { dst, global } => Operation::LoadGlobal {
+                dst: map(*dst),
+                global: *global,
+            },
+            Self::StoreGlobal { global, src } => Operation::StoreGlobal {
+                global: *global,
+                src: map(*src),
             },
             Self::LoadTensor { dst, payload } => Operation::LoadTensor {
                 dst: map(*dst),

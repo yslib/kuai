@@ -1,8 +1,9 @@
 //! Mutable registers and a control-flow graph owned by one program.
 use crate::function::{ExternalFunction, FunctionId};
+use crate::global::{GlobalId, Import};
 use crate::storage::{Idx, IndexVec};
 use crate::tensor::{TensorPayload, TensorPayloadId};
-use crate::{BinaryOp, Operation, Value};
+use crate::{BinaryOp, Constant, Operation};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockId(u32);
@@ -30,6 +31,10 @@ impl Idx for RegisterId {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Program {
+    pub globals: IndexVec<GlobalId, String>,
+    pub imports: Vec<Import>,
+    /// Script names of external functions to publish after successful binding.
+    pub declarations: Vec<(String, FunctionId)>,
     pub functions: IndexVec<FunctionId, ExternalFunction>,
     pub tensor_payloads: IndexVec<TensorPayloadId, TensorPayload>,
     pub registers: IndexVec<RegisterId, ()>,
@@ -42,6 +47,9 @@ impl Default for Program {
         let mut blocks = IndexVec::new();
         let entry = blocks.push(Block::default());
         Self {
+            globals: IndexVec::new(),
+            imports: Vec::new(),
+            declarations: Vec::new(),
             functions: IndexVec::new(),
             tensor_payloads: IndexVec::new(),
             registers: IndexVec::new(),
@@ -101,10 +109,18 @@ impl<'a> Builder<'a> {
         self.program.registers.push(())
     }
 
-    pub fn constant(&mut self, value: Value) -> RegisterId {
+    pub fn constant(&mut self, value: Constant) -> RegisterId {
         let dst = self.register();
         self.emit(Operation::Constant { dst, value });
         dst
+    }
+    pub fn load_global(&mut self, global: GlobalId) -> RegisterId {
+        let dst = self.register();
+        self.emit(Operation::LoadGlobal { dst, global });
+        dst
+    }
+    pub fn store_global(&mut self, global: GlobalId, src: RegisterId) {
+        self.emit(Operation::StoreGlobal { global, src });
     }
     pub fn load_tensor(&mut self, payload: TensorPayloadId) -> RegisterId {
         let dst = self.register();

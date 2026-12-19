@@ -1,37 +1,41 @@
 //! Scalar calls on the selected Kurt vendor, sharing one frame per execution.
+//! Each call owns its temporary KuArc arguments and decodes the result before
+//! returning. Registers and session globals keep ordinary script values.
+use crate::Value;
+use crate::runtime::Compute;
+use kuai_ir::BinaryOp;
 use kuai_ir::function::{ExternalFunction, ValueType};
-use kuai_ir::{BinaryOp, Value};
 use kurt::{
     KuArc, KuCCall, KuFrameContext, KuInstance, KuObject, KuScalar, PrimitiveType, ScalarValue,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
 pub(crate) struct Builtins<'i> {
+    compute: &'i Compute,
     binary: HashMap<BinaryOp, KuCCall<'i>>,
-    context: KuFrameContext<'i>,
+    context: Option<KuFrameContext<'i>>,
 }
 
 impl<'i> Builtins<'i> {
-    pub(crate) fn bind(
-        instance: &'i KuInstance,
-        operations: impl Iterator<Item = BinaryOp>,
-    ) -> Result<Self, String> {
-        let mut binary = HashMap::new();
-        for op in operations {
-            if let Entry::Vacant(slot) = binary.entry(op) {
-                let name = symbol(op);
-                slot.insert(
-                    instance.builtin(name).map_err(|cause| {
-                        format!("could not bind binary builtin '{name}': {cause}")
-                    })?,
-                );
-            }
+    pub(crate) fn new(compute: &'i Compute) -> Self {
+        Self {
+            compute,
+            binary: HashMap::new(),
+            context: None,
         }
-        let context = instance
+    }
+
+    fn frame(&mut self) -> Result<&mut KuFrameContext<'i>, String> {
+        if let Some(ref mut context) = self.context {
+            return Ok(context);
+        }
+        let context = self
+            .compute
+            .instance()?
             .default_device()
             .frame_context()
             .map_err(|cause| format!("could not create builtin context: {cause}"))?;
-        Ok(Self { binary, context })
+        Ok(self.context.insert(context))
     }
 
     pub(crate) fn call_binary(
@@ -40,14 +44,23 @@ impl<'i> Builtins<'i> {
         left: ScalarValue,
         right: ScalarValue,
     ) -> Result<ScalarValue, String> {
+        let function = match self.binary.entry(op) {
+            Entry::Occupied(slot) => slot.into_mut(),
+            Entry::Vacant(slot) => {
+                let name = symbol(op);
+                let function =
+                    self.compute.instance()?.builtin(name).map_err(|cause| {
+                        format!("could not bind binary builtin '{name}': {cause}")
+                    })?;
+                slot.insert(function)
+            }
+        }
+        .clone();
+        let context = self.frame()?;
         let mut invoke = || -> kurt::Result<ScalarValue> {
             let left: KuArc<KuObject<'_>> = KuArc::<KuScalar>::new(left)?.into();
             let right: KuArc<KuObject<'_>> = KuArc::<KuScalar>::new(right)?.into();
-            call_scalar(
-                &self.binary[&op],
-                &mut self.context,
-                &[Some(&left), Some(&right)],
-            )
+            call_scalar(&function, context, &[Some(&left), Some(&right)])
         };
         invoke().map_err(|cause| format!("binary builtin '{}' failed: {cause}", symbol(op)))
     }
@@ -70,9 +83,10 @@ impl<'i> Builtins<'i> {
         } else {
             PrimitiveType::F64
         };
+        let context = self.frame()?;
         let mut invoke = || -> kurt::Result<ScalarValue> {
             let input: KuArc<KuObject<'_>> = KuArc::<KuScalar>::new(scalar)?.into();
-            call_scalar(&function.0, &mut self.context, &[Some(&input)])
+            call_scalar(&function.0, context, &[Some(&input)])
         };
         let result = invoke().map_err(|cause| format!("unary builtin '{name}' failed: {cause}"))?;
         decode(name, result, expected)

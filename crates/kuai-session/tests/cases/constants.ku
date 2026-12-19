@@ -1,0 +1,5 @@
+@extern("sys_print") func print(x: Any);
+print(42);
+print(1.25);
+print(true);
+let x = "Kuai\0runtime";

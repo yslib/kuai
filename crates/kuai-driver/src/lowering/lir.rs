@@ -4,6 +4,9 @@ use std::collections::HashMap;
 
 pub fn lower(source: &mir::Program) -> lir::Program {
     let mut program = lir::Program {
+        globals: source.globals.clone(),
+        imports: source.imports.clone(),
+        declarations: source.declarations.clone(),
         functions: source.functions.clone(),
         tensor_payloads: source.tensor_payloads.clone(),
         ..Default::default()

@@ -1,0 +1,2 @@
+@extern("sys_print") func echo(x: Any);
+echo(7);

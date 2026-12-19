@@ -1,0 +1,4 @@
+if false {
+    let unused = 1 + 2;
+}
+return "same" == "same";

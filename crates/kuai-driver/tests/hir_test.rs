@@ -1,7 +1,21 @@
+use driver::compiler::Compiler;
 use driver::lowering::hir;
+use driver::symbol::{Symbol, SymbolTable};
 use std::fmt::Write;
 use syntax::name::Interner;
 use syntax::parser::Parser;
+
+#[test]
+fn compile_with_symbols_resolves_names_without_runtime_values() {
+    let compiler = Compiler::new();
+    let source = include_str!("cases/fail/undefined_variable.ku");
+    let mut symbols = SymbolTable::default();
+    assert!(compiler.compile_in(source, &symbols).has_errors());
+    symbols.insert("y".into(), Symbol::Variable);
+    assert!(compiler.compile_in(source, &symbols).is_ok());
+    assert!(symbols.lookup("x").is_none());
+    assert!(compiler.compile(source).has_errors());
+}
 
 #[test]
 fn test_hir() {

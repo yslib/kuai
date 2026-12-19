@@ -15,7 +15,6 @@ pub struct KuaiHelper;
 /// \x1b[36m    Cyan (for built-in functions)
 /// \x1b[90m    Gray (for comments)
 /// \x1b[0m    Reset (must be appended at the end)
-
 impl Highlighter for KuaiHelper {
     fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
         let mut highlighted = String::new();

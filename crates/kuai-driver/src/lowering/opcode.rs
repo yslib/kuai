@@ -25,6 +25,9 @@ pub fn lower(source: &lir::Program) -> Result<opcode::Program, String> {
         return Err("program has no instructions".into());
     }
     let mut program = opcode::Program {
+        globals: source.globals.clone(),
+        imports: source.imports.clone(),
+        declarations: source.declarations.clone(),
         functions: source.functions.clone(),
         tensor_payloads: source.tensor_payloads.clone(),
         ..Default::default()

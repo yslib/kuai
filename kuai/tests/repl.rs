@@ -1,0 +1,91 @@
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn repl(source: &str) -> (String, String) {
+    let dir = std::env::temp_dir().join(format!(
+        "kuai-repl-{}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kuai"))
+        .current_dir(&dir)
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(source.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    let _ = std::fs::remove_file(dir.join("history.txt"));
+    std::fs::remove_dir(dir).unwrap();
+    assert!(output.status.success());
+    (
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .replace(">> ", "")
+            .replace(".. ", "")
+            .replace("\r\n", "\n"),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn repl_reports_the_first_source_error_once_and_recovers() {
+    let (out, err) = repl(include_str!("cases/repl/several_errors.ku"));
+    assert_eq!(
+        err.matches("undefined variable 'missing'").count(),
+        1,
+        "{err}"
+    );
+    assert!(
+        !err.contains("Compilation failed")
+            && !err.contains("external function")
+            && !err.contains("user-defined functions"),
+        "{err}"
+    );
+    assert!(out.lines().any(|line| line == "42"), "{out}");
+}
+
+#[test]
+fn repl_keeps_variables_and_external_declarations() {
+    let (out, err) = repl(include_str!("cases/repl/state.ku"));
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("41\n7\n"), "{out}");
+}
+
+#[test]
+#[cfg(feature = "cpu")]
+fn repl_reuses_globals_after_a_failed_submission_without_replaying_output() {
+    let (out, err) = repl(include_str!("cases/repl/cpu.ku"));
+    assert_eq!(
+        err.matches("undefined variable 'missing'").count(),
+        1,
+        "{err}"
+    );
+    assert_eq!(out.lines().filter(|line| *line == "42").count(), 1, "{out}");
+    assert!(out.lines().any(|line| line == "43"), "{out}");
+}
+
+#[test]
+fn unsupported_function_is_diagnosed_at_its_name() {
+    let (_, err) = repl(include_str!("cases/repl/function.ku"));
+    assert!(
+        err.contains("user-defined functions are not supported yet"),
+        "{err}"
+    );
+    assert!(!err.contains("@extern"), "{err}");
+}
+
+#[test]
+fn hand_typed_input_continues_until_syntax_is_complete() {
+    let (out, err) = repl(include_str!("cases/repl/multiline.ku"));
+    assert!(err.is_empty(), "{err}");
+    assert!(out.contains("21\n"), "{out}");
+}

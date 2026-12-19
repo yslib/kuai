@@ -1,7 +1,7 @@
 //! Bind external declarations to host functions or vendor builtins before execution.
+use crate::Value;
 use crate::runtime::Runtime;
 use crate::vendor::{Builtins, Unary};
-use kuai_ir::Value;
 use kuai_ir::function::{ExternalFunction, ValueType};
 use kurt::KuInstance;
 
@@ -20,11 +20,15 @@ enum Target<'a> {
 /// Check every signature before acquiring the vendor's single live instance.
 /// Returns whether any declaration needs that instance.
 pub(crate) fn validate<'a>(
+    runtime: &Runtime<'_>,
     declarations: impl Iterator<Item = &'a ExternalFunction>,
 ) -> Result<bool, String> {
     let mut needs_vendor = false;
     for declaration in declarations {
         let name = declaration.symbol.as_str();
+        if !runtime.allows_external(name) {
+            return Err(format!("external symbol '{name}' is not allowed"));
+        }
         let (result, label) = match name {
             "sys_print" => (ValueType::Unit, "Unit"),
             _ => {
@@ -68,7 +72,7 @@ impl BoundFunction<'_> {
                 .parameters
                 .iter()
                 .zip(args)
-                .all(|(ty, value)| ty.accepts(value))
+                .all(|(ty, value)| value.matches_type(*ty))
         {
             return Err(format!(
                 "arguments do not match external function '{}'",
@@ -82,7 +86,7 @@ impl BoundFunction<'_> {
                 builtins.call_unary(function, self.declaration, &args[0])?
             }
         };
-        if !self.declaration.result.accepts(&result) {
+        if !result.matches_type(self.declaration.result) {
             return Err(format!(
                 "result does not match external function '{}'",
                 self.declaration.symbol
@@ -95,7 +99,7 @@ impl BoundFunction<'_> {
 fn print(runtime: &mut Runtime<'_>, args: &[Value]) -> Result<Value, String> {
     let text = format!("{}\n", args[0]);
     runtime
-        .write_all(runtime.stdout(), text.as_bytes())
+        .write_all(&runtime.stdout(), text.as_bytes())
         .map_err(|cause| format!("output failed: {cause}"))?;
     Ok(Value::Unit)
 }

@@ -1,20 +1,32 @@
 //! Resolve script locals, collect semantic diagnostics, and build structured HIR.
 use crate::diagnostic::{CompileResult, Diagnostic, Severity};
+use crate::symbol::{Symbol, SymbolTable};
 use kuai_ir::function::FunctionId;
+use kuai_ir::global::{GlobalId, Import};
 use kuai_ir::tensor::{TensorData, TensorPayload};
-use kuai_ir::{BinaryOp, Value, hir};
+use kuai_ir::{BinaryOp, Constant, hir};
 use std::collections::HashMap;
 use syntax::ast;
 use syntax::name::{Interner, NameId};
 
 /// Semantic errors are collected in one pass; erroneous HIR never leaves this stage.
 pub fn lower(module: &ast::Module, interner: &Interner) -> CompileResult<hir::Program> {
+    lower_in(module, interner, None)
+}
+
+pub(crate) fn lower_in(
+    module: &ast::Module,
+    interner: &Interner,
+    symbols: Option<&SymbolTable>,
+) -> CompileResult<hir::Program> {
     let mut program = hir::Program::default();
     let body = program.body;
     let mut lowerer = Lowerer {
         builder: hir::Builder::new(&mut program),
         interner,
-        scopes: vec![HashMap::new()],
+        symbols,
+        imports: HashMap::new(),
+        scopes: vec![Scope::new()],
         loop_depth: 0,
         diagnostics: Vec::new(),
     };
@@ -24,17 +36,33 @@ pub fn lower(module: &ast::Module, interner: &Interner) -> CompileResult<hir::Pr
     // Externals are visible throughout the script, including before their declaration.
     for stmt in &module.stmts {
         if let ast::StmtImpl::Function(function) = &stmt.stmt {
+            let name = &function.proto.name;
+            if function.body.is_some() && !stmt.attributes.iter().any(|attr| attr.name == "extern")
+            {
+                lowerer.error(&name.span, "user-defined functions are not supported yet");
+                lowerer.declare(name, DeclarationKind::Invalid);
+                continue;
+            }
             let declaration = crate::attr::external::lower(function, &stmt.attributes, interner);
             lowerer.diagnostics.extend(declaration.diagnostics);
             let kind = match declaration.output {
                 Some(declaration) => {
+                    let text = interner.resolve(&name.id);
+                    if let Some(old) = symbols.and_then(|symbols| symbols.lookup(text))
+                        && !matches!(old, Symbol::External(previous) if previous == &declaration)
+                    {
+                        lowerer.error(&name.span, format!("conflicting declaration '{text}'"));
+                    }
                     let arity = declaration.parameters.len();
                     let id = lowerer.builder.external(declaration);
-                    BindingKind::Function { id, arity }
+                    if symbols.is_some() {
+                        lowerer.builder.declare_external(text, id);
+                    }
+                    DeclarationKind::Function { id, arity }
                 }
-                None => BindingKind::Invalid,
+                None => DeclarationKind::Invalid,
             };
-            lowerer.declare(&function.proto.name, kind);
+            lowerer.declare(name, kind);
         }
     }
     for stmt in &module.stmts {
@@ -53,19 +81,38 @@ pub fn lower(module: &ast::Module, interner: &Interner) -> CompileResult<hir::Pr
 struct Lowerer<'a, 'ir> {
     builder: hir::Builder<'ir>,
     interner: &'a Interner,
-    scopes: Vec<HashMap<NameId, Binding>>,
+    symbols: Option<&'a SymbolTable>,
+    imports: HashMap<NameId, DeclarationKind>,
+    scopes: Vec<Scope>,
     loop_depth: usize,
     diagnostics: Vec<Diagnostic>,
 }
 
-struct Binding {
-    kind: BindingKind,
+type Scope = HashMap<NameId, Declaration>;
+
+struct Declaration {
+    kind: DeclarationKind,
     span: ast::Span,
 }
 
 #[derive(Clone, Copy)]
-enum BindingKind {
+enum Variable {
     Local(hir::LocalId),
+    Global(GlobalId),
+}
+
+impl Variable {
+    fn assign(self, value: hir::ExprId) -> hir::Statement {
+        match self {
+            Self::Local(local) => hir::Statement::Assign { local, value },
+            Self::Global(global) => hir::Statement::StoreGlobal { global, value },
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DeclarationKind {
+    Variable(Variable),
     Function { id: FunctionId, arity: usize },
     // The declaration was diagnosed already; uses should not report it as undefined.
     Invalid,
@@ -80,18 +127,61 @@ impl Lowerer<'_, '_> {
         ));
     }
 
-    fn lookup(&self, name: NameId) -> Option<BindingKind> {
-        self.scopes
-            .iter()
-            .rev()
-            .find_map(|scope| scope.get(&name).map(|binding| binding.kind))
+    fn lookup(&mut self, name: NameId) -> Option<DeclarationKind> {
+        if let Some(declaration) = self.scopes.iter().rev().find_map(|scope| scope.get(&name)) {
+            return Some(declaration.kind);
+        }
+        if let Some(kind) = self.imports.get(&name) {
+            return Some(*kind);
+        }
+        let text = self.interner.resolve(&name);
+        let kind = match self.symbols?.lookup(text)? {
+            Symbol::Variable => {
+                let id = self.builder.global(text);
+                self.builder.import(Import::Variable(id));
+                DeclarationKind::Variable(Variable::Global(id))
+            }
+            Symbol::External(decl) => {
+                let id = self.builder.external(decl.clone());
+                self.builder.import(Import::External {
+                    name: text.to_owned(),
+                    function: id,
+                });
+                DeclarationKind::Function {
+                    arity: decl.parameters.len(),
+                    id,
+                }
+            }
+        };
+        self.imports.insert(name, kind);
+        Some(kind)
     }
 
-    fn resolve(&mut self, name: &ast::Ident) -> Option<hir::LocalId> {
+    fn new_variable(&mut self, name: &ast::Ident) -> Option<Variable> {
+        if self.symbols.is_none() || self.scopes.len() != 1 {
+            return Some(Variable::Local(self.builder.local()));
+        }
+        // The initializer has already resolved its inputs. A fresh `let x = 7`
+        // needs no previous x, while `let x = x` reuses the imported slot.
+        if self.scopes[0].contains_key(&name.id) {
+            return None; // declare() reports duplicates with both source locations.
+        }
+        if let Some(DeclarationKind::Variable(var)) = self.imports.get(&name.id) {
+            return Some(*var);
+        }
+        let text = self.interner.resolve(&name.id);
+        if matches!(self.symbols?.lookup(text), Some(Symbol::External(_))) {
+            self.error(&name.span, format!("conflicting declaration '{text}'"));
+            return None;
+        }
+        Some(Variable::Global(self.builder.global(text)))
+    }
+
+    fn resolve(&mut self, name: &ast::Ident) -> Option<Variable> {
         match self.lookup(name.id) {
-            Some(BindingKind::Local(local)) => Some(local),
-            Some(BindingKind::Invalid) => None,
-            Some(BindingKind::Function { .. }) => {
+            Some(DeclarationKind::Variable(var)) => Some(var),
+            Some(DeclarationKind::Invalid) => None,
+            Some(DeclarationKind::Function { .. }) => {
                 self.error(&name.span, "a function can only be used as a call target");
                 None
             }
@@ -105,7 +195,7 @@ impl Lowerer<'_, '_> {
         }
     }
 
-    fn declare(&mut self, name: &ast::Ident, kind: BindingKind) -> bool {
+    fn declare(&mut self, name: &ast::Ident, kind: DeclarationKind) -> bool {
         let scope = self.scopes.last_mut().unwrap();
         if let Some(previous) = scope.get(&name.id) {
             self.diagnostics.push(
@@ -123,7 +213,7 @@ impl Lowerer<'_, '_> {
         }
         scope.insert(
             name.id,
-            Binding {
+            Declaration {
                 kind,
                 span: name.span.clone(),
             },
@@ -148,7 +238,7 @@ impl Lowerer<'_, '_> {
 
     fn block(&mut self, block: &ast::Block) -> hir::BlockId {
         let id = self.builder.block();
-        self.scopes.push(HashMap::new());
+        self.scopes.push(Scope::new());
         self.statements(block, id);
         self.scopes.pop();
         id
@@ -176,18 +266,15 @@ impl Lowerer<'_, '_> {
                 };
                 // Introduce the name after its initializer, even if that initializer failed.
                 let local = if value.is_some() && self.diagnostics.len() == errors_before {
-                    Some(self.builder.local())
+                    self.new_variable(&decl.name)
                 } else {
                     None
                 };
-                let kind = local.map_or(BindingKind::Invalid, BindingKind::Local);
+                let kind = local.map_or(DeclarationKind::Invalid, DeclarationKind::Variable);
                 if !self.declare(&decl.name, kind) {
                     return None;
                 }
-                H::Assign {
-                    local: local?,
-                    value: value?,
-                }
+                local?.assign(value?)
             }
             S::Assignment { target, value, .. } => {
                 let local = match target {
@@ -198,10 +285,7 @@ impl Lowerer<'_, '_> {
                     }
                 };
                 let value = self.expression(value, span);
-                H::Assign {
-                    local: local?,
-                    value: value?,
-                }
+                local?.assign(value?)
             }
             S::If {
                 condtion,
@@ -233,11 +317,11 @@ impl Lowerer<'_, '_> {
                 let end = self.expression(&range.end, span);
                 let step = match &range.step {
                     Some(expr) => self.expression(expr, span),
-                    None => Some(self.builder.constant(Value::Int(1))),
+                    None => Some(self.builder.constant(Constant::Int(1))),
                 };
-                self.scopes.push(HashMap::new());
+                self.scopes.push(Scope::new());
                 let local = self.builder.local();
-                self.declare(var, BindingKind::Local(local));
+                self.declare(var, DeclarationKind::Variable(Variable::Local(local)));
                 self.loop_depth += 1;
                 let body_id = self.builder.block();
                 self.statements(body, body_id);
@@ -308,18 +392,18 @@ impl Lowerer<'_, '_> {
             }
             ast::Expr::Literal(literal) => {
                 let value = match literal {
-                    ast::Literal::Int(value) => Value::Int(*value),
-                    ast::Literal::Float(value) => Value::Float(*value),
-                    ast::Literal::Bool(value) => Value::Bool(*value),
-                    ast::Literal::String(value) => Value::String(self.string(value, span)?),
+                    ast::Literal::Int(value) => Constant::Int(*value),
+                    ast::Literal::Float(value) => Constant::Float(*value),
+                    ast::Literal::Bool(value) => Constant::Bool(*value),
+                    ast::Literal::String(value) => Constant::String(self.string(value, span)?),
                 };
                 self.builder.constant(value)
             }
             ast::Expr::TensorLiteral { rows, span } => self.tensor_literal(rows, span)?,
-            ast::Expr::Variable(name) => {
-                let local = self.resolve(name)?;
-                self.builder.read_local(local)
-            }
+            ast::Expr::Variable(name) => match self.resolve(name)? {
+                Variable::Local(local) => self.builder.read_local(local),
+                Variable::Global(global) => self.builder.read_global(global),
+            },
             ast::Expr::Negate(value) => {
                 let value = self.expression(value, span)?;
                 self.builder.negate(value)
@@ -417,7 +501,7 @@ impl Lowerer<'_, '_> {
         }
         let function = match target {
             ast::Expr::Variable(name) => match self.lookup(name.id) {
-                Some(BindingKind::Function { id, arity }) => {
+                Some(DeclarationKind::Function { id, arity }) => {
                     if arguments.len() != arity {
                         self.error(
                             &name.span,
@@ -426,11 +510,11 @@ impl Lowerer<'_, '_> {
                     }
                     Some(id)
                 }
-                Some(BindingKind::Local(_)) => {
+                Some(DeclarationKind::Variable(_)) => {
                     self.error(&name.span, "call target is a local value, not a function");
                     None
                 }
-                Some(BindingKind::Invalid) => None,
+                Some(DeclarationKind::Invalid) => None,
                 None => {
                     self.error(
                         &name.span,

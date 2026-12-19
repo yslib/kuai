@@ -42,6 +42,20 @@ fn cli_renders_undefined_name_at_the_source_location() {
 }
 
 #[test]
+fn scripts_report_all_errors_from_a_submission() {
+    let stderr = cli_error("repl/several_errors.ku");
+    assert!(stderr.contains("undefined variable 'missing'"), "{stderr}");
+    assert!(
+        stderr.contains("user-defined functions are not supported yet"),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.to_lowercase().contains("compilation failed"),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn cli_renders_an_error_at_end_of_input() {
     let stderr = cli_error("diagnostics/end_of_input.ku");
     assert!(

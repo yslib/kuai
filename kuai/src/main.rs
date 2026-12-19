@@ -1,23 +1,17 @@
-#![allow(dead_code)]
 mod diagnostic;
+#[allow(dead_code)]
 mod highligher;
-use driver::attr::registry::AttributeRegistry;
-use driver::compiler::Compiler;
-use driver::context::*;
-use driver::session::{Session, TargetArch};
-use kuai_executor::runtime::Runtime;
-use miette::Report;
-use rustyline::error::ReadlineError;
-use rustyline::{Config, DefaultEditor, EditMode};
-use std::io::Read;
-use std::net::{SocketAddr, TcpListener};
-use std::sync::{Arc, Mutex};
-use std::thread;
+mod repl;
 
 use clap::Parser as ClapParser;
+use kuai_session::{Compiler, Compute, Io, Session, Value, Vendor};
+use miette::IntoDiagnostic;
+use std::io::{self, Read, Write};
+use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
+use std::process::ExitCode;
+use std::thread;
 
-/// Simple program to greet a person
 #[derive(ClapParser, Debug)]
 #[command(
     name = "Kuai",
@@ -38,216 +32,95 @@ struct Args {
     listen: Option<SocketAddr>,
 }
 
-fn compile_and_run(
-    input: &str,
-    ctx: &mut Context,
-    compiler: &Compiler,
-    session: &Session,
-) -> miette::Result<()> {
-    let result = compiler.compile(session, ctx, input);
-    for diag in &result.diagnostics {
-        let adapter = diagnostic::render_as_miette(diag, "stdin".to_string(), input.to_string());
-        eprintln!("{:?}", Report::new(adapter));
+fn session(compiler: Compiler, compute: Option<Compute>) -> Session {
+    let session = Session::new(compiler);
+    match compute {
+        Some(compute) => session.with_compute(compute),
+        None => session,
     }
-    if !result.is_ok() {
-        return Err(miette::miette!("Compilation failed"));
+}
+
+fn display(value: Value) -> miette::Result<()> {
+    let mut output = io::stdout().lock();
+    if value != Value::Unit {
+        writeln!(output, "{value}").into_diagnostic()?;
     }
-    let mut input = std::io::stdin().lock();
-    let mut output = std::io::stdout().lock();
-    let mut error = std::io::stderr().lock();
-    let runtime = Runtime::new(&mut input, &mut output, &mut error);
-    #[cfg(feature = "cpu")]
-    let runtime = runtime.with_vendor(kurt::Vendor::Cpu);
-    #[cfg(all(not(feature = "cpu"), feature = "cuda"))]
-    let runtime = runtime.with_vendor(kurt::Vendor::Cuda);
-    let mut runtime = runtime;
-    let value = kuai_executor::execute(&result.output.unwrap(), &mut runtime)
-        .map_err(|error| miette::miette!("{error}"))?;
-    if value != kuai_ir::Value::Unit {
-        runtime
-            .write_all(runtime.stdout(), format!("{value}\n").as_bytes())
-            .map_err(|error| miette::miette!("Output failed: {error}"))?;
+    output.flush().into_diagnostic()
+}
+
+fn run_script(
+    compiler: Compiler,
+    compute: Option<Compute>,
+    source: &str,
+) -> miette::Result<ExitCode> {
+    let compiled = compiler.compile(source);
+    for diag in &compiled.diagnostics {
+        diagnostic::report(diag, source);
     }
-    runtime
-        .flush(runtime.stdout())
-        .map_err(|error| miette::miette!("Output failed: {error}"))?;
-    Ok(())
+    let Some(program) = compiled.output else {
+        return Ok(ExitCode::FAILURE);
+    };
+    let value = session(compiler, compute)
+        .run(
+            &program,
+            &mut Io::new(&mut io::stdin(), &mut io::stdout(), &mut io::stderr()),
+        )
+        .into_diagnostic()?;
+    display(value)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn start_tcp_server(
-    shared_ctx: Arc<Mutex<Context>>,
     compiler: Compiler,
-    session: Session,
+    compute: Option<Compute>,
     addr: SocketAddr,
 ) -> miette::Result<()> {
-    let listener =
-        TcpListener::bind(addr).map_err(|e| miette::miette!("Failed to bind TCP port {}", e))?;
-
-    println!("Kuai REPL Listening on {}", addr);
+    let listener = TcpListener::bind(addr)
+        .map_err(|e| miette::miette!("Failed to bind TCP port {addr}: {e}"))?;
+    println!("Kuai REPL Listening on {addr}");
 
     for stream in listener.incoming() {
-        match stream {
-            Ok(mut stream) => {
-                let mut buffer = String::new();
-                let res = stream.read_to_string(&mut buffer);
-                match res {
-                    Ok(_) => {
-                        let mut ctx = shared_ctx.lock().unwrap();
-                        println!(">> {}", buffer);
-                        if let Err(error) = compile_and_run(&buffer, &mut ctx, &compiler, &session)
-                        {
-                            eprintln!("{error:?}");
-                        }
-                    }
-                    Err(e) => {
-                        println!("Failed to read from connection: {}", e);
-                    }
+        let mut source = String::new();
+        match stream.and_then(|mut stream| stream.read_to_string(&mut source)) {
+            Ok(_) => {
+                println!(">> {source}");
+                if let Err(error) = run_script(compiler.clone(), compute.clone(), &source) {
+                    eprintln!("{error:?}");
                 }
             }
-            Err(e) => {
-                println!("Connection failed: {}", e);
-            }
+            Err(error) => eprintln!("Connection failed: {error}"),
         }
     }
-
     Ok(())
 }
 
-fn print_banner() {
-    let version = env!("CARGO_PKG_VERSION");
-    println!("╔══════════════════════════════════════════════════════════════════════════╗");
-    println!("║                                                                          ║");
-    println!(
-        "║                         🚀 Kuai REPL v{:<7}                            ║",
-        version
-    );
-    println!("║                                                                          ║");
-    println!("║   • Type expressions to evaluate                                         ║");
-    println!("║   • Ctrl-D / Ctrl-C to exit                                              ║");
-    println!("║                                                                          ║");
-    println!("╚══════════════════════════════════════════════════════════════════════════╝");
-}
-
-fn run_repl(
-    shared_ctx: Arc<Mutex<Context>>,
-    compiler: Compiler,
-    session: &Session,
-) -> miette::Result<()> {
-    let config = Config::builder()
-        .history_ignore_space(true)
-        .edit_mode(EditMode::Vi)
-        .build();
-
-    let mut rl = DefaultEditor::with_config(config)
-        .map_err(|e| miette::miette!("Failed to initialize Kuai REPL: {}", e))?;
-
-    // rl.set_helper(Some(KuaiHelper::default()));
-    if rl.load_history("history.txt").is_err() {
-        println!("No previous history.");
-    }
-
-    print_banner();
-
-    let mut terminate = false;
-    loop {
-        let mut is_first_line = true;
-        let mut buffer = String::new();
-        loop {
-            let prompt = if buffer.is_empty() { ">> " } else { ".. " };
-            match rl.readline(prompt) {
-                Ok(line) => {
-                    let trimmed = line.trim();
-                    if is_first_line && trimmed.is_empty() {
-                        break;
-                    }
-                    buffer.push_str(&line);
-                    buffer.push('\n');
-                    let (is_balanced, depth) = syntax::lexer::check_balanced(&buffer);
-                    if is_balanced {
-                        if is_first_line
-                            || trimmed.is_empty()
-                                && !(trimmed.ends_with(',')
-                                    || trimmed.ends_with('.')
-                                    || trimmed.ends_with('='))
-                        {
-                            break;
-                        }
-                    } else if depth < 0 {
-                        // Unmatched closing bracket, parsing error will handle it
-                        break;
-                    }
-                    is_first_line = false;
-                }
-                Err(ReadlineError::Interrupted) => {
-                    println!("CTRL-C");
-                    terminate = buffer.is_empty();
-                    buffer.clear();
-                    break;
-                }
-                Err(ReadlineError::Eof) => {
-                    println!("CTRL-D");
-                    terminate = buffer.is_empty();
-                    buffer.clear();
-                    break;
-                }
-                Err(err) => {
-                    println!("Error: {:?}", err);
-                    break;
-                }
-            }
-        }
-        if terminate {
-            break;
-        }
-        let final_input = buffer.trim();
-        if final_input.is_empty() {
-            continue;
-        }
-        rl.add_history_entry(final_input).ok();
-        let mut ctx = shared_ctx.lock().unwrap();
-        if let Err(error) = compile_and_run(final_input, &mut ctx, &compiler, session) {
-            eprintln!("{error:?}");
-        }
-    }
-
-    rl.save_history("history.txt").ok();
-    Ok(())
-}
-
-fn main() -> miette::Result<()> {
+fn main() -> miette::Result<ExitCode> {
     let args = Args::parse();
-    let c = Context::new();
-    let ctx = Arc::new(Mutex::new(c));
-
-    // Initialize compiler and session
     let compiler = Compiler::new();
-    let registry = Arc::new(AttributeRegistry::new());
-    let session = Session {
-        target_arch: TargetArch::X86_64,
-        attr_registry: registry,
+    let compute = if cfg!(feature = "cpu") {
+        Some(Compute::new(Vendor::Cpu))
+    } else if cfg!(feature = "cuda") {
+        Some(Compute::new(Vendor::Cuda))
+    } else {
+        None
     };
-
     if let Some(code) = args.execute {
-        let shared_ctx = Arc::clone(&ctx);
-        let mut a = shared_ctx.lock().unwrap();
-        return compile_and_run(&code, &mut a, &compiler, &session);
-    } else if let Some(file_path) = args.file {
-        let code = std::fs::read_to_string(&file_path)
-            .map_err(|e| miette::miette!("Failed to read file {}: {}", file_path.display(), e))?;
-        let shared_ctx = Arc::clone(&ctx);
-        let mut ctx = shared_ctx.lock().unwrap();
-        return compile_and_run(&code, &mut ctx, &compiler, &session);
+        return run_script(compiler, compute, &code);
+    }
+    if let Some(path) = args.file {
+        let code = std::fs::read_to_string(&path)
+            .map_err(|e| miette::miette!("Failed to read file {}: {e}", path.display()))?;
+        return run_script(compiler, compute, &code);
     }
     if let Some(addr) = args.listen {
-        let shared_ctx = Arc::clone(&ctx);
-        let session_clone = session.clone();
+        let compiler = compiler.clone();
+        let compute = compute.clone();
         thread::spawn(move || {
-            if let Err(e) = start_tcp_server(shared_ctx, compiler, session_clone, addr) {
-                eprintln!("TCP server error: {:?}", e);
+            if let Err(error) = start_tcp_server(compiler, compute, addr) {
+                eprintln!("TCP server error: {error:?}");
             }
         });
     }
-
-    run_repl(Arc::clone(&ctx), compiler, &session)?;
-    Ok(())
+    repl::run(session(compiler, compute))?;
+    Ok(ExitCode::SUCCESS)
 }

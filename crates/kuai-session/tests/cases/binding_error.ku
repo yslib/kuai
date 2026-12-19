@@ -1,0 +1,3 @@
+@extern("sys_print") func print(x: Any);
+@extern("missing") func bad(x: Any);
+let x = 123;

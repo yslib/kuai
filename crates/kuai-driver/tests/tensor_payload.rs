@@ -1,19 +1,11 @@
-use driver::attr::registry::AttributeRegistry;
 use driver::compiler::Compiler;
-use driver::context::Context;
 use driver::diagnostic::CompileResult;
-use driver::session::{Session, TargetArch};
 use kuai_ir::Operation;
 use kuai_ir::opcode::{Instruction, Program};
 use kuai_ir::tensor::{TensorData, TensorPayload};
-use std::sync::Arc;
 
 fn compile(source: &str) -> CompileResult<Program> {
-    let session = Session {
-        target_arch: TargetArch::AArch64,
-        attr_registry: Arc::new(AttributeRegistry::new()),
-    };
-    Compiler::new().compile(&session, &mut Context::new(), source)
+    Compiler::new().compile(source)
 }
 
 #[test]

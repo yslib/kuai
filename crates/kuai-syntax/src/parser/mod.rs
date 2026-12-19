@@ -46,6 +46,17 @@ impl<'source> Parser<'source> {
     }
 }
 
+/// Ask for a continuation only when all syntax errors are at the end of input.
+/// A caller with an explicit submission boundary should parse the source directly.
+pub fn needs_more_input(source: &str) -> bool {
+    let parsed = parse_cst(source);
+    !parsed.diagnostics.is_empty()
+        && parsed
+            .diagnostics
+            .iter()
+            .all(|d| d.span.start == source.len())
+}
+
 pub(crate) fn parse_cst(source: &str) -> CompileResult<Tree<'_>> {
     let mut parser = Grammar {
         tree: Builder::new(source),
