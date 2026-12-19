@@ -32,7 +32,8 @@ impl Compiler {
         Self::default()
     }
 
-    /// Compile a standalone script without session globals.
+    /// Compile a standalone script without session globals. Both compilation
+    /// modes return the final expression's value when it has no semicolon.
     pub fn compile(&self, source: &str) -> CompileResult<opcode::Program> {
         self.compile_inner(source, None)
     }

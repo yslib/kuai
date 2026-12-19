@@ -89,3 +89,43 @@ fn hand_typed_input_continues_until_syntax_is_complete() {
     assert!(err.is_empty(), "{err}");
     assert!(out.contains("21\n"), "{out}");
 }
+
+#[test]
+fn blank_lines_do_not_end_an_open_block() {
+    let (out, err) = repl(include_str!("cases/repl/blank_line.ku"));
+    assert!(out.ends_with("1\n"), "{out}");
+    assert!(err.is_empty(), "{err}");
+}
+
+#[test]
+fn invalid_input_does_not_consume_the_next_submission() {
+    let (out, err) = repl(include_str!("cases/repl/invalid_input.ku"));
+    assert!(err.contains("Unexpected token"), "{err}");
+    assert!(out.ends_with("42\n"), "{out}");
+}
+
+#[test]
+fn end_of_input_reports_the_missing_operand_once() {
+    let (_, err) = repl(include_str!("cases/repl/incomplete_expression.ku"));
+    assert_eq!(
+        err.matches("Expected expression at end of input").count(),
+        1,
+        "{err}"
+    );
+}
+
+#[test]
+#[cfg(feature = "cpu")]
+fn repl_displays_only_the_unterminated_expression() {
+    let (out, err) = repl(include_str!("cases/repl/tail.ku"));
+    assert!(err.is_empty(), "{err}");
+    assert!(out.ends_with("42\n") && !out.contains("41\n"), "{out}");
+}
+
+#[test]
+#[cfg(feature = "cpu")]
+fn expression_can_continue_across_blank_lines_and_comments() {
+    let (out, err) = repl(include_str!("cases/repl/continue_expression.ku"));
+    assert!(err.is_empty(), "{err}");
+    assert!(out.ends_with("42\n"), "{out}");
+}

@@ -46,17 +46,6 @@ impl<'source> Parser<'source> {
     }
 }
 
-/// Ask for a continuation only when all syntax errors are at the end of input.
-/// A caller with an explicit submission boundary should parse the source directly.
-pub fn needs_more_input(source: &str) -> bool {
-    let parsed = parse_cst(source);
-    !parsed.diagnostics.is_empty()
-        && parsed
-            .diagnostics
-            .iter()
-            .all(|d| d.span.start == source.len())
-}
-
 pub(crate) fn parse_cst(source: &str) -> CompileResult<Tree<'_>> {
     let mut parser = Grammar {
         tree: Builder::new(source),
@@ -180,9 +169,9 @@ impl Grammar<'_> {
     }
 
     fn report_error(&mut self, msg: &str) {
-        let span = self.span();
-        self.diagnostics
-            .push(Diagnostic::error(Severity::Error, span, msg.to_string()));
+        let mut diagnostic = Diagnostic::error(Severity::Error, self.span(), msg.to_string());
+        diagnostic.unexpected_eof = self.tree.kind(self.cursor).is_none();
+        self.diagnostics.push(diagnostic);
     }
 
     fn module(&mut self) {
@@ -376,15 +365,21 @@ impl Grammar<'_> {
                 } else {
                     self.parse_expr()
                 };
+                let standalone_block = starts_block && form == Form::Block;
+                let is_tail = if in_block {
+                    self.check(Token::RBrace) && (!attrs.any || starts_block)
+                } else {
+                    self.current_token.is_none() && !attrs.any && !standalone_block
+                };
                 if self.eat(Token::Assign) {
                     self.parse_expr();
                     terminator = Some("Expected ';' at end of assignment");
                     K::Assignment
-                } else if in_block && self.check(Token::RBrace) && (!attrs.any || starts_block) {
+                } else if is_tail {
                     self.complete(statement, K::Tail);
                     return;
                 } else {
-                    if starts_block && form == Form::Block {
+                    if standalone_block {
                         optional_semi = true;
                     } else {
                         terminator = Some("Expected ';' at end of expression statement");

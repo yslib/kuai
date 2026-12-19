@@ -16,10 +16,14 @@ impl Grammar<'_> {
 
     fn parse_expr_bp(&mut self, min_bp: u8) -> Form {
         self.try_parse_expr_bp(min_bp).unwrap_or_else(|| {
-            self.report_error(&format!(
-                "Unexpected token in expression: {:?}",
-                self.current_token
-            ));
+            if self.current_token.is_none() {
+                self.report_error("Expected expression at end of input");
+            } else {
+                self.report_error(&format!(
+                    "Unexpected token in expression: {:?}",
+                    self.current_token
+                ));
+            }
             self.complete(self.mark(), K::Error);
             Form::Other
         })

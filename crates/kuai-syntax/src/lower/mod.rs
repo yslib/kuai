@@ -52,6 +52,7 @@ pub(crate) fn module(root: Node<'_>, interner: &mut Interner) -> Module {
     Module {
         file_env,
         stmts: lower.statements(root),
+        tail: lower.tail(root),
         span: start..end,
     }
 }
@@ -196,15 +197,18 @@ impl Lower<'_> {
         Block {
             attributes: self.attributes(node),
             stmts: self.statements(body),
-            tail: body.find(K::Tail).map(|n| {
-                Box::new(BlockTail {
-                    expr: self.expr(n.child(0)),
-                    span: n.span(),
-                })
-            }),
+            tail: self.tail(body),
             braces: body.span(),
             span: node.span(),
         }
+    }
+
+    fn tail(&mut self, parent: Node<'_>) -> Option<Box<BlockTail>> {
+        let node = parent.find(K::Tail)?;
+        Some(Box::new(BlockTail {
+            expr: self.expr(node.child(0)),
+            span: node.span(),
+        }))
     }
 
     fn statements(&mut self, parent: Node<'_>) -> Vec<Stmt> {

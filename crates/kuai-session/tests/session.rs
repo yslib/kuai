@@ -13,6 +13,30 @@ const READ: &str = include_str!("cases/read.ku");
 const PRINT: &str = include_str!("cases/print.ku");
 
 #[test]
+fn eval_returns_the_tail_value_and_discards_terminated_expressions() {
+    let mut session = Session::new(Compiler::new());
+    eval(&mut session, INIT).result.unwrap();
+    let value = eval(&mut session, include_str!("cases/tail.ku"));
+    assert_eq!(value.result.unwrap(), Value::Int(41));
+    let discarded = eval(&mut session, include_str!("cases/discard.ku"));
+    assert_eq!(discarded.result.unwrap(), Value::Unit);
+}
+
+#[test]
+fn incomplete_input_keeps_its_diagnostics_but_never_executes() {
+    let mut session = Session::new(Compiler::new());
+    let partial = eval(&mut session, include_str!("cases/incomplete.ku"));
+    assert!(matches!(partial.result, Err(EvalError::Incomplete)));
+    assert!(!partial.diagnostics.is_empty());
+    assert!(session.symbols().lookup("old").is_none());
+    let invalid = eval(
+        &mut session,
+        include_str!("cases/invalid_then_incomplete.ku"),
+    );
+    assert!(matches!(invalid.result, Err(EvalError::Compile)));
+}
+
+#[test]
 fn shared_program_checks_inputs_before_output_and_reads_the_target_session() {
     let compiler = Compiler::new();
     let mut a = Session::new(compiler.clone());

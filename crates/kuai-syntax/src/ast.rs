@@ -8,6 +8,8 @@ pub const ERROR_IDENT_NAME: &str = "<error_ident>";
 pub struct Module {
     pub file_env: Option<FileEnv>,
     pub stmts: Vec<Stmt>,
+    /// A final expression without a semicolon supplies the program's result.
+    pub tail: Option<Box<BlockTail>>,
     pub span: Span,
 }
 

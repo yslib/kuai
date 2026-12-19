@@ -14,6 +14,9 @@ pub struct Evaluation {
 
 #[derive(Debug)]
 pub enum EvalError {
+    /// The parser needs more input. A host with a complete submission
+    /// can report the diagnostics immediately.
+    Incomplete,
     /// Details are in the evaluation's diagnostics.
     Compile,
     Runtime(RuntimeError),
@@ -22,6 +25,7 @@ pub enum EvalError {
 impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Incomplete => f.write_str("incomplete input"),
             Self::Compile => f.write_str("compilation failed"),
             Self::Runtime(error) => error.fmt(f),
         }
@@ -137,11 +141,13 @@ impl Session {
         result
     }
 
-    /// Compile and run one complete interactive submission.
+    /// Compile and run one interactive submission. Incomplete input has no
+    /// side effects and can be resubmitted with additional source.
     pub fn eval(&mut self, source: &str, io: &mut Io<'_>) -> Evaluation {
         let compiled = self.compiler.compile_in(source, &self.symbols);
         let result = match compiled.output {
             Some(program) => self.run(&program, io).map_err(EvalError::Runtime),
+            None if compiled.needs_more_input() => Err(EvalError::Incomplete),
             None => Err(EvalError::Compile),
         };
         Evaluation {

@@ -1,5 +1,5 @@
 use crate::{diagnostic, display};
-use kuai_session::{EvalError, Io, Session, Severity};
+use kuai_session::{EvalError, Evaluation, Io, Session, Severity};
 use miette::IntoDiagnostic;
 use rustyline::error::ReadlineError;
 use rustyline::{
@@ -40,15 +40,11 @@ impl ConditionalEventHandler for Paste {
     }
 }
 
-fn submit(session: &mut Session, source: &str) -> miette::Result<()> {
-    let evaluation = session.eval(
-        source,
-        &mut Io::new(&mut io::stdin(), &mut io::stdout(), &mut io::stderr()),
-    );
+fn report(source: &str, evaluation: Evaluation) -> miette::Result<()> {
     match evaluation.result {
         Ok(value) => display(value)?,
         Err(EvalError::Runtime(error)) => eprintln!("{:?}", miette::miette!("{error}")),
-        Err(EvalError::Compile) => {
+        Err(EvalError::Compile | EvalError::Incomplete) => {
             if let Some(diag) = evaluation
                 .diagnostics
                 .iter()
@@ -76,43 +72,48 @@ pub fn run(mut session: Session) -> miette::Result<()> {
     let _ = rl.load_history("history.txt");
     print_banner();
 
-    let mut buffer = String::new();
+    // Keep the latest diagnostics so EOF can report them without re-evaluating.
+    let mut pending: Option<(String, Evaluation)> = None;
     loop {
-        let prompt = if buffer.is_empty() { ">> " } else { ".. " };
+        let prompt = if pending.is_some() { ".. " } else { ">> " };
         pasted.store(false, Ordering::Relaxed);
         let line = match rl.readline(prompt) {
             Ok(line) => line,
-            Err(ReadlineError::Interrupted) if !buffer.is_empty() => {
-                buffer.clear();
+            Err(ReadlineError::Interrupted) if pending.is_some() => {
+                pending = None;
                 continue;
             }
             Err(ReadlineError::Eof) => {
-                if !buffer.is_empty() {
-                    submit(&mut session, &buffer)?;
+                if let Some((source, evaluation)) = pending {
+                    report(&source, evaluation)?;
                 }
                 break;
             }
             Err(ReadlineError::Interrupted) => break,
             Err(error) => return Err(error).into_diagnostic(),
         };
-        if pasted.load(Ordering::Relaxed) {
-            rl.add_history_entry(line.as_str()).ok();
-            submit(&mut session, &line)?;
-            continue;
-        }
-        if line.trim().is_empty() && buffer.is_empty() {
-            continue;
-        }
-        if !buffer.is_empty() {
+        let pasted = pasted.load(Ordering::Relaxed);
+        let source = if pasted {
+            line
+        } else if let Some((mut buffer, _)) = pending.take() {
             buffer.push('\n');
-        }
-        buffer.push_str(&line);
-        if !line.trim().is_empty() && syntax::parser::needs_more_input(&buffer) {
+            buffer.push_str(&line);
+            buffer
+        } else if line.trim().is_empty() {
+            continue;
+        } else {
+            line
+        };
+        let evaluation = session.eval(
+            &source,
+            &mut Io::new(&mut io::stdin(), &mut io::stdout(), &mut io::stderr()),
+        );
+        if !pasted && matches!(evaluation.result, Err(EvalError::Incomplete)) {
+            pending = Some((source, evaluation));
             continue;
         }
-        rl.add_history_entry(buffer.as_str()).ok();
-        submit(&mut session, &buffer)?;
-        buffer.clear();
+        rl.add_history_entry(source.as_str()).ok();
+        report(&source, evaluation)?;
     }
     rl.save_history("history.txt").ok();
     Ok(())

@@ -13,6 +13,7 @@ pub struct Diagnostic {
     pub span: std::ops::Range<usize>,
     pub message: String,
     pub related: Vec<DiagnosticLabel>,
+    pub unexpected_eof: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -28,6 +29,7 @@ impl Diagnostic {
             span,
             message,
             related: Vec::new(),
+            unexpected_eof: false,
         }
     }
 
@@ -84,6 +86,17 @@ impl<T> CompileResult<T> {
         self.diagnostics
             .iter()
             .any(|d| matches!(d.severity, Severity::Error))
+    }
+
+    /// More input can help only when the parser ran out of tokens and
+    /// there is no earlier error in the submission.
+    pub fn needs_more_input(&self) -> bool {
+        self.has_errors()
+            && self
+                .diagnostics
+                .iter()
+                .filter(|d| matches!(d.severity, Severity::Error))
+                .all(|d| d.unexpected_eof)
     }
 
     /// Check if compilation was successful (has output and no errors)
@@ -145,6 +158,7 @@ impl From<syntax::diagnostic::Diagnostic> for Diagnostic {
             span: value.span,
             message: value.message,
             related: Vec::new(),
+            unexpected_eof: value.unexpected_eof,
         }
     }
 }

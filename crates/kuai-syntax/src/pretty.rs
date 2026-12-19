@@ -511,6 +511,19 @@ impl Pretty for GenericParam {
     }
 }
 
+impl Pretty for BlockTail {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        alloc
+            .text("(<tail> ")
+            .append(self.expr.to_doc(alloc, ctx))
+            .append(alloc.text(")"))
+    }
+}
+
 impl Pretty for Block {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
@@ -524,12 +537,7 @@ impl Pretty for Block {
             return header.append(alloc.text(")"));
         }
         let statements = self.stmts.iter().map(|s| s.to_doc(alloc, ctx));
-        let tail = self.tail_expr().map(|expr| {
-            alloc
-                .text("(<tail> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-        });
+        let tail = self.tail.iter().map(|tail| tail.to_doc(alloc, ctx));
         let body = alloc.intersperse(statements.chain(tail), alloc.hardline());
         header
             .append(alloc.hardline().append(body).nest(2))
@@ -784,7 +792,8 @@ impl Pretty for Module {
             .iter()
             .map(|file| wrap_list(alloc, ctx, "@![", &file.entries, "]"));
         let statements = self.stmts.iter().map(|stmt| stmt.to_doc(alloc, ctx));
-        alloc.intersperse(header.chain(statements), alloc.hardline())
+        let tail = self.tail.iter().map(|tail| tail.to_doc(alloc, ctx));
+        alloc.intersperse(header.chain(statements).chain(tail), alloc.hardline())
     }
 }
 

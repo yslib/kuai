@@ -1,0 +1,6 @@
+let x = 1;
+if false {
+
+    x = 99;
+}
+return x;

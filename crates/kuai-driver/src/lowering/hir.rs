@@ -70,6 +70,11 @@ pub(crate) fn lower_in(
             lowerer.append(stmt, body);
         }
     }
+    if let Some(tail) = &module.tail
+        && let Some(value) = lowerer.expression(&tail.expr, &tail.span)
+    {
+        lowerer.builder.append(body, hir::Statement::Return(value));
+    }
     let diagnostics = lowerer.diagnostics;
     if diagnostics.is_empty() {
         CompileResult::ok(program)

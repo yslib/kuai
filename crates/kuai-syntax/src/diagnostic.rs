@@ -12,6 +12,8 @@ pub struct Diagnostic {
     pub severity: Severity,
     pub span: std::ops::Range<usize>,
     pub message: String,
+    /// The grammar was expecting another token when the input ended.
+    pub unexpected_eof: bool,
 }
 
 impl Diagnostic {
@@ -20,6 +22,7 @@ impl Diagnostic {
             severity,
             span,
             message,
+            unexpected_eof: false,
         }
     }
 }

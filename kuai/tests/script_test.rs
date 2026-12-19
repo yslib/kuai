@@ -84,6 +84,12 @@ fn cli_compiles_and_executes_local_assignments_and_control_flow() {
     assert_eq!(cli_stdout("control_flow.ku"), "4\n9\n");
 }
 
+#[test]
+#[cfg(feature = "cpu")]
+fn scripts_return_the_value_of_the_tail_expression() {
+    assert_eq!(cli_stdout("repl/tail.ku"), "42\n");
+}
+
 #[cfg(feature = "cpu")]
 #[test]
 fn cli_runs_unary_builtins_without_binary_operations() {
