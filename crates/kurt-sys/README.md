@@ -34,13 +34,16 @@ add the plugin directory to `LD_LIBRARY_PATH` (Linux), `DYLD_LIBRARY_PATH`
 
 ```bash
 cargo xtask install --prefix dist
+cargo xtask install --prefix dist --package kuaic
 ```
 
-This builds Release executables and installs them with the selected plugins in
-`dist/bin`. Keep that directory together when deploying. Use `--features cuda`
+The first command installs `kuai` and its plugins in `dist/bin`. The second
+installs the standalone compiler. Each command also installs the
+[standard library](../../lib/README.md) in `dist/lib/kuai/std`.
+Keep `bin` and `lib` together when deploying. Use `--features cuda`
 to include CUDA, `--no-default-features` for host-only, or `--profile dev` for
 Debug. CUDA runtime libraries and the NVIDIA driver remain required on the
-runtime machine. `cargo install` alone does not install these plugins.
+runtime machine. `cargo install` alone omits the plugins and standard library.
 
 In the kurt-build CUDA image, use the existing toolchain and set the GPU target:
 

@@ -15,7 +15,7 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Build and install an executable with its selected Kurt plugins.
+    /// Build and install an executable with its plugins and standard library.
     Install(install::InstallArgs),
     /// C++ runtime development tools.
     Cpp {

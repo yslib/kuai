@@ -3,12 +3,16 @@ use driver::compiler::Compiler;
 use driver::diagnostic::{CompileResult, Severity};
 use std::fmt::Display;
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(version, about = "Compile a Kuai script without running it")]
 struct Args {
+    /// Print the library directory containing std/ and exit.
+    #[arg(long, exclusive = true)]
+    print_libdir: bool,
+
     /// Check syntax and semantics without emitting IR (default).
     #[arg(long, conflicts_with = "emit")]
     check: bool,
@@ -18,7 +22,8 @@ struct Args {
     emit: Option<Emit>,
 
     /// Source file, or - for stdin.
-    file: PathBuf,
+    #[arg(required_unless_present = "print_libdir")]
+    file: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -30,35 +35,42 @@ enum Emit {
 
 fn main() -> io::Result<ExitCode> {
     let args = Args::parse();
-    let source = if args.file.as_os_str() == "-" {
+    let Some(file) = args.file else {
+        println!("{}", Compiler::library_root()?.display());
+        return Ok(ExitCode::SUCCESS);
+    };
+    let source = if file.as_os_str() == "-" {
         io::read_to_string(io::stdin().lock())
     } else {
-        std::fs::read_to_string(&args.file)
+        std::fs::read_to_string(&file)
     };
     let source = match source {
         Ok(source) => source,
         Err(error) => {
-            eprintln!("{}: {error}", args.file.display());
+            eprintln!("{}: {error}", file.display());
             return Ok(ExitCode::FAILURE);
         }
     };
     let compiler = Compiler::new();
+    let emit = args.emit.is_some();
     match args.emit {
-        None | Some(Emit::Hir) => report(&args, &source, compiler.compile_hir(&source)),
-        Some(Emit::Mir) => report(&args, &source, compiler.compile_mir(&source)),
-        Some(Emit::Bytecode) => report(&args, &source, compiler.compile(&source)),
+        None | Some(Emit::Hir) => report(&file, &source, compiler.compile_hir(&source), emit),
+        Some(Emit::Mir) => report(&file, &source, compiler.compile_mir(&source), emit),
+        Some(Emit::Bytecode) => report(&file, &source, compiler.compile(&source), emit),
     }
 }
 
-fn report<T: Display>(args: &Args, source: &str, result: CompileResult<T>) -> io::Result<ExitCode> {
+fn report<T: Display>(
+    file: &Path,
+    source: &str,
+    result: CompileResult<T>,
+    emit: bool,
+) -> io::Result<ExitCode> {
     let diagnostic = |offset: usize, level: &str, message: &str| {
         let before = &source[..offset];
         let line = before.bytes().filter(|&b| b == b'\n').count() + 1;
         let column = before.rsplit('\n').next().unwrap().chars().count() + 1;
-        eprintln!(
-            "{}:{line}:{column}: {level}: {message}",
-            args.file.display()
-        );
+        eprintln!("{}:{line}:{column}: {level}: {message}", file.display());
     };
     for d in &result.diagnostics {
         let level = match d.severity {
@@ -74,7 +86,7 @@ fn report<T: Display>(args: &Args, source: &str, result: CompileResult<T>) -> io
     let Some(program) = result.output else {
         return Ok(ExitCode::FAILURE);
     };
-    if args.emit.is_some() {
+    if emit {
         write!(io::stdout().lock(), "{program}")?;
     }
     Ok(ExitCode::SUCCESS)

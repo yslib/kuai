@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn repl(source: &str) -> (String, String) {
@@ -49,6 +50,27 @@ fn repl_reports_the_first_source_error_once_and_recovers() {
         "{err}"
     );
     assert!(out.lines().any(|line| line == "42"), "{out}");
+}
+
+#[test]
+fn repl_accepts_the_standard_library_print_declaration() {
+    let output = Command::new(env!("CARGO_BIN_EXE_kuai"))
+        .current_dir(std::env::temp_dir())
+        .arg("--print-libdir")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let root = String::from_utf8(output.stdout).unwrap();
+    let mut source =
+        std::fs::read_to_string(Path::new(root.trim_end()).join("std/io/print.ku")).unwrap();
+    source.push_str(include_str!("cases/repl/print.ku"));
+    let (out, err) = repl(&source);
+    assert!(err.is_empty(), "{err}");
+    assert_eq!(out, "hello\n");
 }
 
 #[test]

@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
+use walkdir::WalkDir;
 
 #[derive(clap::Args)]
 pub(crate) struct InstallArgs {
-    /// Install executables and plugins under <prefix>/bin.
+    /// Install tools under <prefix>/bin and Kuai sources under <prefix>/lib/kuai.
     #[arg(long)]
     prefix: PathBuf,
     /// Workspace package to install.
@@ -131,18 +132,37 @@ pub(crate) fn install(root: &Path, args: &InstallArgs) -> Result<(), Box<dyn Err
     }
 
     let bin = args.prefix.join("bin");
-    install_artifacts(&artifacts, &bin)
+    for artifact in artifacts {
+        let name = artifact.file_name().ok_or("artifact has no filename")?;
+        install_file(&artifact, &bin.join(name))?;
+    }
+    if args.example.is_none() && matches!(args.package.as_str(), "kuai" | "kuaic") {
+        install_std(&root.join("lib/std"), &args.prefix.join("lib/kuai/std"))?;
+    }
+    Ok(())
 }
 
-fn install_artifacts(artifacts: &[PathBuf], bin: &Path) -> Result<(), Box<dyn Error>> {
-    fs::create_dir_all(bin)?;
-    for artifact in artifacts {
-        let destination = bin.join(artifact.file_name().ok_or("artifact has no filename")?);
-        if !destination.exists() || artifact.canonicalize()? != destination.canonicalize()? {
-            fs::copy(artifact, &destination)?;
+fn install_std(source: &Path, destination: &Path) -> Result<(), Box<dyn Error>> {
+    for entry in WalkDir::new(source).sort_by_file_name() {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type().is_file() && path.extension().is_some_and(|ext| ext == "ku") {
+            install_file(path, &destination.join(path.strip_prefix(source)?))?;
         }
-        println!("Installed {}", destination.display());
     }
+    Ok(())
+}
+
+fn install_file(source: &Path, destination: &Path) -> Result<(), Box<dyn Error>> {
+    fs::create_dir_all(
+        destination
+            .parent()
+            .ok_or("missing installation directory")?,
+    )?;
+    if !destination.exists() || source.canonicalize()? != destination.canonicalize()? {
+        fs::copy(source, destination)?;
+    }
+    println!("Installed {}", destination.display());
     Ok(())
 }
 
@@ -169,7 +189,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let plugin = directory.path().join("plugin");
         fs::write(&plugin, b"native plugin contents").unwrap();
-        install_artifacts(std::slice::from_ref(&plugin), directory.path()).unwrap();
+        install_file(&plugin, &plugin).unwrap();
         assert_eq!(fs::read(&plugin).unwrap(), b"native plugin contents");
     }
 }

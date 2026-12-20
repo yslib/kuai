@@ -41,6 +41,35 @@ fn stdin_and_file_emit_identical_ir() {
 }
 
 #[test]
+fn compiles_the_standard_library_print_declaration() {
+    let output = Command::new(env!("CARGO_BIN_EXE_kuaic"))
+        .current_dir(std::env::temp_dir())
+        .arg("--print-libdir")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let root = String::from_utf8(output.stdout).unwrap();
+    let hir = run(
+        "--emit=hir",
+        Path::new(root.trim_end()).join("std/io/print.ku"),
+    );
+    assert!(
+        hir.status.success(),
+        "{}",
+        String::from_utf8_lossy(&hir.stderr)
+    );
+    assert!(
+        String::from_utf8(hir.stdout)
+            .unwrap()
+            .contains(r#"extern @0 = "sys_print"(Any) -> Unit"#)
+    );
+}
+
+#[test]
 fn check_is_silent_on_success() {
     let output = run("--check", "tests/cases/emit/branch.ku");
     assert!(output.status.success());

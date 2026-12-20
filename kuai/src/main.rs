@@ -19,6 +19,10 @@ use std::thread;
     about = "Kuai Programming Language CLI"
 )]
 struct Args {
+    /// Print the library directory containing std/ and exit.
+    #[arg(long, exclusive = true)]
+    print_libdir: bool,
+
     #[arg(short = 'e', long)]
     execute: Option<String>,
 
@@ -96,6 +100,10 @@ fn start_tcp_server(
 
 fn main() -> miette::Result<ExitCode> {
     let args = Args::parse();
+    if args.print_libdir {
+        println!("{}", Compiler::library_root().into_diagnostic()?.display());
+        return Ok(ExitCode::SUCCESS);
+    }
     let compiler = Compiler::new();
     let compute = if cfg!(feature = "cpu") {
         Some(Compute::new(Vendor::Cpu))

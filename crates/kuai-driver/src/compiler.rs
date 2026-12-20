@@ -4,6 +4,8 @@ use crate::diagnostic::{CompileResult, Diagnostic, Severity};
 use crate::lowering;
 use crate::symbol::SymbolTable;
 use kuai_ir::{hir, mir, opcode};
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use syntax::parser::Parser;
 
@@ -30,6 +32,25 @@ pub struct Compiler {
 impl Compiler {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Installed tools use their own prefix. Cargo builds use the checkout
+    /// containing this crate, independently of Cargo's target directory.
+    pub fn library_root() -> io::Result<PathBuf> {
+        let exe = std::env::current_exe()?;
+        let root = match exe.parent() {
+            Some(bin) if bin.ends_with("bin") => bin.parent().map(|prefix| prefix.join("lib/kuai")),
+            _ => Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(2)
+                .map(|repo| repo.join("lib")),
+        };
+        root.filter(|dir| dir.join("std").is_dir()).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("standard library not found for {}", exe.display()),
+            )
+        })
     }
 
     /// Parse and resolve a standalone script, stopping before control-flow lowering.
