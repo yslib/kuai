@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/kuaic/fail/invalid.ku
+---
+invalid.ku:1:9: error: undefined variable 'missing'
+invalid.ku:2:1: error: undefined variable 'other'

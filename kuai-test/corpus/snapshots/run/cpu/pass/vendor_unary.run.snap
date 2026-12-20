@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/cpu/pass/vendor_unary.ku
+---
+exit: 0
+stdout: "42\n1.25\n-42\n-1.25\ntrue\n0\n1\n0.25\n3\n1\n0\n1\n0\n0\n1\n0\n0\n0\n0\n0\n1\n0\n0\n0\n0\n"
+stderr: ""

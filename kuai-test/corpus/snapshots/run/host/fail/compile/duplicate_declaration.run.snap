@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/host/fail/compile/duplicate_declaration.ku
+---
+exit: 1
+stdout: ""
+stderr: "duplicate declaration 'x'\n    Diagnostic severity: error\nBegin snippet for stdin starting at line 1, column 1\n\nsnippet line 1: let x = 1;\n    label at line 1, column 5: also declared here\nsnippet line 2: let x = 2;\n    label at line 2, column 5: Here\n\n"

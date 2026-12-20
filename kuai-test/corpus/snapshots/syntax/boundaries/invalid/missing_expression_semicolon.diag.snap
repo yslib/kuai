@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/missing_expression_semicolon.ku
+---
+[Error] 2..6: Expected ';' at end of expression statement

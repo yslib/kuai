@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/local_environment.ku
+---
+[Error] 10..13: Environment declarations are only allowed at file scope

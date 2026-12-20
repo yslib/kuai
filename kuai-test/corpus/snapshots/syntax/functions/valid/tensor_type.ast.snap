@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/tensor_type.ku
+---
+(<func> (<proto> tensor_func ((<param> input: (<tensor> <f32> [B, C, H, W]))) -> (<tensor> <f32> [B, C, H, W])) (<block>
+  (<return> input)
+))

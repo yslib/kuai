@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_dimension_overflow.ku
+---
+[Error] 9..28: Dimension literal is out of range

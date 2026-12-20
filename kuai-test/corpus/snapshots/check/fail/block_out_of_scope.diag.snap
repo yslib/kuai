@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/fail/block_out_of_scope.ku
+---
+[Error] 36..37: undefined variable 'x'

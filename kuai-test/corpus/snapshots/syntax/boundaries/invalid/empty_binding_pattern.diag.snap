@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/empty_binding_pattern.ku
+---
+[Error] 21..22: Expected name or tuple of names in qualifier binding

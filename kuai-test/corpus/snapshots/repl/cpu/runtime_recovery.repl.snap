@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/repl/cpu/runtime_recovery.ku
+---
+stdout: "3\n"
+stderr: "runtime error at pc 1: invalid argument for 'sqrt'\n    Diagnostic severity: error\n\n"

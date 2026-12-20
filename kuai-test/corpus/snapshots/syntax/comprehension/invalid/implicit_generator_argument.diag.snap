@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/implicit_generator_argument.ku
+---
+[Error] 14..15: A generator mixed with other arguments must be parenthesized

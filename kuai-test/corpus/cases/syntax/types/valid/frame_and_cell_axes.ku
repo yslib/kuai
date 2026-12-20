@@ -1,0 +1,4 @@
+let scalars: (f32 | [M,N]) = (A[i,j] | i in M, j in N);
+let vectors: (f32[N] | [M]) = (r | r in rows(A));
+let a: f32[M,N] = [x | x in scalars];
+let b: f32[M,N] = [v | v in vectors];

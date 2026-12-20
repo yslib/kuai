@@ -229,9 +229,9 @@ dependencies = [
 name = "driver"
 version = "0.1.0"
 dependencies = [
- "insta",
  "kuai-executor",
  "kuai-ir",
+ "kuai-test",
  "syntax",
 ]
 
@@ -351,7 +351,6 @@ dependencies = [
  "console",
  "globset",
  "once_cell",
- "serde",
  "similar",
  "tempfile",
  "walkdir",
@@ -381,6 +380,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "kuai-session",
+ "kuai-test",
  "kurt",
  "logos",
  "miette",
@@ -409,6 +409,14 @@ dependencies = [
  "driver",
  "kuai-executor",
  "kuai-ir",
+ "kuai-test",
+]
+
+[[package]]
+name = "kuai-test"
+version = "0.1.0"
+dependencies = [
+ "insta",
 ]
 
 [[package]]
@@ -417,7 +425,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "driver",
- "insta",
+ "kuai-test",
 ]
 
 [[package]]
@@ -818,7 +826,7 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
- "insta",
+ "kuai-test",
  "lasso",
  "logos",
  "pretty",

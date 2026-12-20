@@ -1,7 +1,0 @@
----
-source: crates/kuai-driver/tests/hir_test.rs
-expression: output
-input_file: crates/kuai-driver/tests/cases/unsupported/multiple_functions.ku
----
-[Error] 5..8: user-defined functions are not supported yet
-[Error] 59..67: user-defined functions are not supported yet

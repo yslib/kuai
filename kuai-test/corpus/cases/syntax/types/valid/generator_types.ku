@@ -1,0 +1,12 @@
+let g: (f32 | [K]) = (a[k] | k in K);
+let xs: (Pixel | _) = (p | p in pixels);
+let kept: (f32 | [_]) = (x | x in a, x > 0);
+let tiles: (f32[M,N] | [_,(K+1)/2]);
+let pairs: ((f32,index<N>) | [N]) = ((x,i) | (i,x) in entries(a));
+let nested: Wrapper<(T | [..F,N])>;
+let single: ((T,) | []);
+let zero: (T | [0]);
+let out: T[..F,..C];
+let middle: T[M,..F,N];
+func forward<T,F: Frame>(x: (T | F)) -> (T | F) { return x; }
+func total(x: (f32 | _)) -> f32 { return reduce(add, 0.0, x); }

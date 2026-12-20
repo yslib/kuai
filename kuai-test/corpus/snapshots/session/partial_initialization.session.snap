@@ -1,0 +1,21 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/session/partial_initialization
+---
+[01_invalid_second_initializer.runtime.ku]
+stdout: ""
+stderr: ""
+error: runtime error at pc 3: type error: negation requires a number
+[02_read.ku]
+stdout: ""
+stderr: ""
+value: Int(7)
+[03_print.ku]
+stdout: "7\n"
+stderr: ""
+value: Unit
+[04_read_y.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 7..8: undefined variable 'y'

@@ -1,0 +1,27 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/session/compile_and_bind
+---
+[01_other.ku]
+stdout: ""
+stderr: ""
+value: Unit
+[02_undefined_names.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 15..22: undefined variable 'missing'
+[Error] 32..43: undefined variable 'missing_too'
+[03_missing_external.runtime.ku]
+stdout: ""
+stderr: ""
+error: runtime error at pc 0: unknown external symbol 'missing'
+[04_print.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 0..5: undefined function 'print'
+[05_read.ku]
+stdout: ""
+stderr: ""
+value: Int(99)

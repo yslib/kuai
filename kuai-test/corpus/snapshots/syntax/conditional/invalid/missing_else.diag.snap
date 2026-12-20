@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/conditional/invalid/missing_else.ku
+---
+[Error] 14..15: Expected 'else' in conditional expression
+[Error] 24..25: Expected 'else' in conditional expression
+[Error] 43..44: Expected 'else' in conditional expression

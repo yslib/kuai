@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/unsupported/out_of_scope.ku
+---
+[Error] 5..9: user-defined functions are not supported yet
+[Error] 40..41: undefined variable 'x'

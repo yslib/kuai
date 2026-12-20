@@ -1,9 +1,0 @@
----
-source: crates/kuai-driver/tests/hir_test.rs
-expression: output
-input_file: crates/kuai-driver/tests/cases/unsupported/function_redefinition.ku
----
-[Error] 5..8: user-defined functions are not supported yet
-[Error] 33..36: user-defined functions are not supported yet
-[Error] 33..36: duplicate declaration 'add'
-  5..8: also declared here

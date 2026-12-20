@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/assignment_as_tail.ku
+---
+[Error] 16..17: Expected ';' at end of assignment

@@ -1,0 +1,13 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/functions/bindings.ku
+---
+mir registers=4 entry=bb0
+intrinsic @0 = "print"(Any) -> Unit
+extern @1 = "print"(Any) -> Unit
+bb0:
+  %0 = const 1
+  %1 = call @0(%0)
+  %2 = const 2
+  %3 = call @1(%2)
+  return

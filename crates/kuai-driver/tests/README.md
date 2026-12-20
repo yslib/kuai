@@ -1,16 +1,10 @@
-# HIR integration cases
+# Driver tests
 
-Run `cargo test -p driver --test hir_test` from the repository root.
+Add semantic cases to [check](../../../kuai-test/corpus/cases/check/).
+Use [IR cases](../../../kuai-test/corpus/cases/ir/) to check generated code
+and tensor payloads. Both suites follow the [shared snapshot conventions](../../../kuai-test/README.md).
 
-Each `.ku` file is parsed and lowered to HIR:
-
-- `cases/pass/`: no semantic diagnostics and a completed HIR.
-- `cases/fail/`: semantic errors, checked against diagnostic snapshots.
-- `cases/unsupported/`: preserved examples using constructs not supported by HIR
-  yet; their rejection diagnostics are also checked against snapshots.
-
-The original `kuai-sema` source cases are preserved unchanged. These tests cover
-HIR construction, not execution or runtime type checks.
-
-Add a `.ku` file to the appropriate directory; the test discovers it automatically.
-Review new or changed snapshots with `cargo insta review`.
+```sh
+cargo test -p driver --test hir_test
+cargo test -p kuaic --test emit
+```

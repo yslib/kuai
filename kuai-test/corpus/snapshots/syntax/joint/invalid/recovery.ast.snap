@@ -1,0 +1,11 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/joint/invalid/recovery.ku
+---
+(<env> [@[A, B]] E [(<binding> good)])
+(<let> bad: (<tuple_type> (<type> T), (<type> U), <type_error>))
+(<let> v = (<block>
+  <stmt_error>
+))
+<stmt_error>
+(<func> (<proto> next ()) (<block>))

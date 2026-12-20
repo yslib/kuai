@@ -1,6 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: pretty_output
-input_file: crates/kuai-syntax/tests/cases/expression/valid/attr_expr.ku
----
-(<attributed> [@kernel(a = @optimize(level = (<i64> 3)))] a)

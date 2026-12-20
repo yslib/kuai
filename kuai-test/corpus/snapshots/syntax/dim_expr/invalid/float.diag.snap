@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/dim_expr/invalid/float.ku
+---
+[Error] 14..17: Expected integer, dimension name or parenthesized dimension expression

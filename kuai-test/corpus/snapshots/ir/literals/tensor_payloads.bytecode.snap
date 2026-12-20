@@ -1,0 +1,21 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/literals/tensor_payloads.ku
+---
+bytecode registers=11
+tensor #0 = i64[2] column_major [10, 20]
+tensor #1 = f64[2] column_major [1.5, -2.25]
+tensor #2 = bool[2] column_major [true, false]
+tensor #3 = i64[2, 3] column_major [1, 4, 2, 5, 3, 6]
+0000: %4 = load_tensor #0
+0001: %0 = copy %4
+0002: %5 = load_tensor #1
+0003: %1 = copy %5
+0004: %6 = load_tensor #2
+0005: %2 = copy %6
+0006: %7 = load_tensor #3
+0007: %3 = copy %7
+0008: %8 = copy %3
+0009: %9 = const 1
+0010: %10 = add %8, %9
+0011: return %10

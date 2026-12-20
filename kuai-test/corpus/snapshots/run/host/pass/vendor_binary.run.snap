@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/host/pass/vendor_binary.ku
+---
+exit: 0
+stdout: "17\n9\n52\n-3\n-3\n1.75\n1.25\n0.375\n6\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n-9223372036854775807\n-9223372036854775808\n0\nfalse\ntrue\n"
+stderr: ""

@@ -169,28 +169,20 @@ fn missing_block_close_keeps_outer_arguments_qualifiers_and_declarations() {
 }
 
 #[test]
-fn statement_forms_cannot_supply_implicit_values() {
-    for invalid in [
-        "x",
-        "let a = { x = y };",
-        "let a = { @A x };",
-        "let a = { env E {} };",
-        "env E<T> {}",
-        "let a = @A;",
-        "f(@[A]);",
-        "@A { f(); } if p { g(); }",
-        "let a = [x | () in xs];",
-        "let a = [x | f(x) in xs];",
-    ] {
-        let source = format!("{invalid}\nfunc next() {{}}");
+fn statement_recovery_preserves_the_next_function_name_span() {
+    kuai_test::cases("syntax/boundaries/invalid", |path| {
+        let source = kuai_test::read_case(path);
         let result = parse(&source);
-        assert!(result.has_errors(), "{invalid}");
+        assert!(result.has_errors(), "{}", path.display());
         let module = result.output.unwrap();
-        assert!(
-            matches!(&module.stmts.last().unwrap().stmt, StmtImpl::Function(f)
-            if &source[f.proto.name.span.clone()]=="next"),
-            "{invalid}"
+        let Some(StmtImpl::Function(f)) = module.stmts.last().map(|stmt| &stmt.stmt) else {
+            panic!("{} lost the following function", path.display());
+        };
+        assert_eq!(
+            &source[f.proto.name.span.clone()],
+            "next",
+            "{}",
+            path.display()
         );
-    }
-    assert!(parse("[x | x in X, x]; [x | (x,x) in pairs];").is_ok());
+    });
 }

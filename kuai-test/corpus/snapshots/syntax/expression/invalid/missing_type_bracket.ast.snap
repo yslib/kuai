@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/invalid/missing_type_bracket.ku
+---
+(<let> x: (<tensor> (<type> Tensor) [M, N]) = (<call> zeros ()))

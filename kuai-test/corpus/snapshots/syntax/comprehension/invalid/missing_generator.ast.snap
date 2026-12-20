@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/missing_generator.ku
+---
+(<comprehension> x | [(<filter> (<>> x, (<i64> 0)))])

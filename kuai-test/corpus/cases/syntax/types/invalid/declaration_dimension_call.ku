@@ -1,0 +1,1 @@
+let x: (f32 | [count(xs)]); func next() {}

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/implicit_generator_argument.ku
+---
+(<call> reduce (add, (<generator> x | [(<in> x X)])))

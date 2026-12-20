@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_tuple_cell.ku
+---
+[Error] 15..16: Parenthesize the tuple cell before '|' in a generator type

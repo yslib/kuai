@@ -1,0 +1,9 @@
+let a: f32[(N+15)/16];
+let b: Vector<f32>[M,N];
+let c: (T | [F]);
+let d: (T | _width);
+let e: T[_width, .._axes, _,];
+func map<T: Atom, U: Bound = (T | F),>(x: (T[..C] | F)) -> T[..F,..C] {
+    convert::<(T | F), (K,V), ()>(x)
+}
+[1 2; 3 4]; (x,y); [f(i) | i in 0..N]; sum(x | x in a); f((x | x in a), y);

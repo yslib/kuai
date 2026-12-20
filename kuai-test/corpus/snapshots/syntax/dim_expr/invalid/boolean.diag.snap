@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/dim_expr/invalid/boolean.ku
+---
+[Error] 14..18: Expected integer, dimension name or parenthesized dimension expression

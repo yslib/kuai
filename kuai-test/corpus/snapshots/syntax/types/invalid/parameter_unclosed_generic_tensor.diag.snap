@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_unclosed_generic_tensor.ku
+---
+[Error] 21..22: Expected ',' or ']' after dimension expression
+[Error] 21..22: Expected ']' at end of shape expression

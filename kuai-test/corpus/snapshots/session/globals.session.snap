@@ -1,0 +1,41 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/session/globals
+---
+[01_init.ku]
+stdout: ""
+stderr: ""
+value: Unit
+[02_init.ku]
+stdout: ""
+stderr: ""
+value: Unit
+[03_redeclare.ku]
+stdout: ""
+stderr: ""
+value: Unit
+[04_shadow.ku]
+stdout: ""
+stderr: ""
+value: Int(41)
+[05_early_return.ku]
+stdout: ""
+stderr: ""
+value: Int(41)
+[06_read_y.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 7..8: undefined variable 'y'
+[07_assign.ku]
+stdout: ""
+stderr: ""
+value: Int(41)
+[08_read.ku]
+stdout: ""
+stderr: ""
+value: Int(7)
+[09_read_y.ku]
+stdout: ""
+stderr: ""
+value: Int(41)

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_parenthesized_type.ku
+---
+[Error] 9..10: Expected ',' for a tuple type or '|' for a generator type

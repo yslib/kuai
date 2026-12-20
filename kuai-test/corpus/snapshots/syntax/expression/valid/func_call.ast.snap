@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/func_call.ku
+---
+(<set> result = (<call> foo (a, b, c)))
+(<set> result = (<call> cast <<f32>> (value)))
+(<set> result = (<call> create (width = (<i64> 100), height = (<i64> 200))))

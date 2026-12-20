@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/unsupported/multiple_functions.ku
+---
+[Error] 5..8: user-defined functions are not supported yet
+[Error] 59..67: user-defined functions are not supported yet

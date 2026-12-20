@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_splice_wildcard.ku
+---
+(<let> x: (<tensor> (<type> T) [<error>]))
+(<func> (<proto> next ()) (<block>))

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/literal_pattern.ku
+---
+[Error] 11..12: Expected name or tuple of names in qualifier binding

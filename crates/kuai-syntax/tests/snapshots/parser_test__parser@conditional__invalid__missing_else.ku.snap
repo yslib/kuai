@@ -1,8 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: diagnostics
-input_file: crates/kuai-syntax/tests/cases/conditional/invalid/missing_else.ku
----
-[Error] 14..15: Expected 'else' in conditional expression
-[Error] 24..25: Expected 'else' in conditional expression
-[Error] 43..44: Expected 'else' in conditional expression

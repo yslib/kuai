@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/missing_function_body.ku
+---
+[Error] 10..11: Expected ':' after parameter name
+[Error] 13..14: Expected ':' after parameter name

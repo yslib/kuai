@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/host/fail/runtime/mixed_operand_types.ku
+---
+exit: 1
+stdout: ""
+stderr: "Error: runtime error at pc 2: type error: operation requires numbers of the same kind\n    Diagnostic severity: error\n\n"

@@ -1,6 +1,0 @@
----
-source: crates/kuai-driver/tests/hir_test.rs
-expression: output
-input_file: crates/kuai-driver/tests/cases/unsupported/undefined_in_function.ku
----
-[Error] 5..9: user-defined functions are not supported yet

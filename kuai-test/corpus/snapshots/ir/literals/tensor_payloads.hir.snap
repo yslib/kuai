@@ -1,0 +1,23 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/literals/tensor_payloads.ku
+---
+hir locals=4 body=b0
+tensor #0 = i64[2] column_major [10, 20]
+tensor #1 = f64[2] column_major [1.5, -2.25]
+tensor #2 = bool[2] column_major [true, false]
+tensor #3 = i64[2, 3] column_major [1, 4, 2, 5, 3, 6]
+expressions:
+  e0 = tensor #0
+  e1 = tensor #1
+  e2 = tensor #2
+  e3 = tensor #3
+  e4 = local l3
+  e5 = const 1
+  e6 = add e4, e5
+b0:
+  l0 = e0
+  l1 = e1
+  l2 = e2
+  l3 = e3
+  return e6

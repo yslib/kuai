@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_dimension_call.ku
+---
+(<func> (<proto> f ((<param> x: (<generator_type> (<type> T) | [call, N])), (<param> next: <i32>))) (<block>))

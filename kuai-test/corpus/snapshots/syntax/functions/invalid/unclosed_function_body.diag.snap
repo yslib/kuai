@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/unclosed_function_body.ku
+---
+[Error] 10..11: Expected ':' after parameter name
+[Error] 13..14: Expected ':' after parameter name
+[Error] 36..36: Expected '}' at end of block

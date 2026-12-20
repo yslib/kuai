@@ -1,0 +1,8 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/simple_assign.ku
+---
+(<set> x = (<i64> 42))
+(<set> v = [(<i64> 1), (<i64> 2), (<i64> 3), (<i64> 4)])
+(<set> v = [(<i64> 1), (<i64> 2), (<i64> 3), (<i64> 4)])
+(<return> (<+> x, y))

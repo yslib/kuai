@@ -1,0 +1,12 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/literals/tensor.ku
+---
+hir locals=1 body=b0
+tensor #0 = i64[2, 3] column_major [1, 4, 2, 5, 3, 6]
+expressions:
+  e0 = tensor #0
+  e1 = local l0
+b0:
+  l0 = e0
+  return e1

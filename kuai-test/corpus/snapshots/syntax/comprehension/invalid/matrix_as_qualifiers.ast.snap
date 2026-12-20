@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/matrix_as_qualifiers.ku
+---
+(<comprehension> x | [(<in> x X)])

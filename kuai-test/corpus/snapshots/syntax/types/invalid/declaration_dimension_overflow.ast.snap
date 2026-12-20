@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_dimension_overflow.ku
+---
+(<let> x: (<tensor> (<type> T) [<error>]))
+(<func> (<proto> next ()) (<block>))

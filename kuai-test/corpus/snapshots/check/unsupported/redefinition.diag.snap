@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/unsupported/redefinition.ku
+---
+[Error] 0..12: dim declarations are not supported yet
+[Error] 13..25: dim declarations are not supported yet

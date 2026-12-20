@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/julia_array.ku
+---
+(<set> v = [(<i64> 1), (<i64> 2), (<i64> 3), (<i64> 4)])

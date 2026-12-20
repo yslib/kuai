@@ -1,0 +1,15 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/functions/bindings.ku
+---
+hir locals=0 body=b0
+intrinsic @0 = "print"(Any) -> Unit
+extern @1 = "print"(Any) -> Unit
+expressions:
+  e0 = const 1
+  e1 = call @0(e0)
+  e2 = const 2
+  e3 = call @1(e2)
+b0:
+  eval e1
+  eval e3

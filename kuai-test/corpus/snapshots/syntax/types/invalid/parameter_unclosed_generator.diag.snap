@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_unclosed_generator.ku
+---
+[Error] 20..21: Expected ')' after generator frame

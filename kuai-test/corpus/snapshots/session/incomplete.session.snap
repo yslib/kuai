@@ -1,0 +1,22 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/session/incomplete
+---
+[01_initializer.incomplete.ku]
+stdout: ""
+stderr: ""
+error: incomplete input
+[Error] 49..49: Expected expression at end of input
+[Error] 49..49: Expected ';' at end of let statement
+[02_read_old.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 7..10: undefined variable 'old'
+[03_invalid_then_incomplete.compile.ku]
+stdout: ""
+stderr: ""
+error: compilation failed
+[Error] 10..11: Unexpected token in expression: Some(SemiColon)
+[Error] 20..20: Expected expression at end of input
+[Error] 20..20: Expected ';' at end of let statement

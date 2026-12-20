@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_tuple_cell.ku
+---
+(<let> x: (<tuple_type> (<type> K), (<type> V), <type_error>))
+(<func> (<proto> next ()) (<block>))

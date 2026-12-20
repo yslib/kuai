@@ -1,0 +1,9 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/forward.ku
+---
+(<func> [@kernel(threads = (<i64> 256))] (<proto> forward ((<param> input: (<tensor> <f32> [B, C, H, W]))) -> (<tensor> <f32> [B, C, H, W])) (<block>
+  (<set> factor = [(<f64> 0.5), (<f64> 0.5), (<f64> 0.5)])
+  (<set> result = (<*> (<dot> input, nchw), factor))
+  (<return> result)
+))

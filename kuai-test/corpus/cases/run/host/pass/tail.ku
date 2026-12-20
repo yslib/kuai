@@ -1,0 +1,3 @@
+let x = 41;
+x;
+x + 1 // final value

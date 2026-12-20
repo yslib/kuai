@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_dimension_index.ku
+---
+[Error] 13..14: Expected ',' or ']' after dimension expression

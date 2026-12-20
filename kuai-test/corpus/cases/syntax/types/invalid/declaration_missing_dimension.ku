@@ -1,0 +1,1 @@
+let x: (f32 | [M,,N]); func next() {}

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/valid/comprehension_qualifiers.ku
+---
+(<comprehension> x | [(<in> x X), (<filter> x)])
+(<comprehension> x | [(<in> (<tuple> x, x) pairs)])

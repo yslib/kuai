@@ -1,7 +1,8 @@
 #![cfg(feature = "cpu")]
 
 use kuai_session::{Compiler, Compute, Io, RuntimeError, Session, Value, Vendor};
-use std::io::{self, Write};
+use kuai_test::{read_case, read_fixture};
+use std::io;
 use std::sync::Mutex;
 
 static CPU: Mutex<()> = Mutex::new(());
@@ -13,24 +14,24 @@ fn cpu_initialization_is_lazy_and_retryable() {
     let mut session = Session::new(Compiler::new()).with_vendor(Vendor::Cpu);
     let (mut input, mut output, mut error) = (io::empty(), Vec::new(), io::sink());
     let mut io = Io::new(&mut input, &mut output, &mut error);
-    let host = include_str!("cases/repl/host_only.ku");
+    let host = read_fixture("vendor/host_only.ku");
     assert_eq!(
-        session.eval(host, &mut io).result.unwrap(),
+        session.eval(&host, &mut io).result.unwrap(),
         Value::Bool(true)
     );
     session
-        .eval(include_str!("cases/repl/cpu_init.ku"), &mut io)
+        .eval(&read_fixture("vendor/cpu_init.ku"), &mut io)
         .result
         .unwrap();
-    let source = include_str!("cases/repl/cpu_increment.ku");
-    let failure = session.eval(source, &mut io).result.unwrap_err();
+    let source = read_fixture("vendor/cpu_increment.ku");
+    let failure = session.eval(&source, &mut io).result.unwrap_err();
     assert!(
         failure.to_string().contains("could not initialize"),
         "{failure}"
     );
     drop(busy);
     assert_eq!(
-        session.eval(source, &mut io).result.unwrap(),
+        session.eval(&source, &mut io).result.unwrap(),
         Value::Int(42)
     );
     assert_eq!(output, b"41\n41\n");
@@ -45,11 +46,11 @@ fn session_can_use_an_instance_owned_by_the_host() {
     let (mut input, mut output, mut error) = (io::empty(), Vec::new(), io::sink());
     let mut io = Io::new(&mut input, &mut output, &mut error);
     session
-        .eval(include_str!("cases/repl/cpu_init.ku"), &mut io)
+        .eval(&read_fixture("vendor/cpu_init.ku"), &mut io)
         .result
         .unwrap();
     let value = session
-        .eval(include_str!("cases/repl/cpu_increment.ku"), &mut io)
+        .eval(&read_fixture("vendor/cpu_increment.ku"), &mut io)
         .result
         .unwrap();
     assert_eq!(value, Value::Int(42));
@@ -67,14 +68,14 @@ fn concurrent_sessions_share_one_cpu_instance_and_release_it() {
     let mut b = session();
     let (mut input, mut output, mut error) = (io::empty(), io::sink(), io::sink());
     let mut io = Io::new(&mut input, &mut output, &mut error);
-    a.eval(include_str!("cases/repl/cpu_init.ku"), &mut io)
+    a.eval(&read_fixture("vendor/cpu_init.ku"), &mut io)
         .result
         .unwrap();
-    b.eval(include_str!("cases/repl/multiline.ku"), &mut io)
+    b.eval(&read_case("repl/host/multiline.ku"), &mut io)
         .result
         .unwrap();
     let program = compiler
-        .compile_in(include_str!("cases/repl/cpu_increment.ku"), a.symbols())
+        .compile_in(&read_fixture("vendor/cpu_increment.ku"), a.symbols())
         .output
         .unwrap();
     let run = |s: &mut Session| {
@@ -100,15 +101,15 @@ fn concurrent_sessions_share_one_cpu_instance_and_release_it() {
     kurt::KuInstance::new(Vendor::Cpu).unwrap().close().unwrap();
 }
 
-fn run(source: &str, output: &mut dyn Write) -> Result<Value, RuntimeError> {
+fn run(case: &str) -> Result<Value, RuntimeError> {
     let compiler = Compiler::new();
-    let compiled = compiler.compile(source);
+    let compiled = compiler.compile(&read_case(case));
     let program = compiled
         .output
         .unwrap_or_else(|| panic!("{:?}", compiled.diagnostics));
     Session::new(compiler).with_vendor(Vendor::Cpu).run(
         &program,
-        &mut Io::new(&mut io::empty(), output, &mut io::sink()),
+        &mut Io::new(&mut io::empty(), &mut io::sink(), &mut io::sink()),
     )
 }
 
@@ -116,11 +117,7 @@ fn run(source: &str, output: &mut dyn Write) -> Result<Value, RuntimeError> {
 fn invalid_declarations_are_reported_even_when_the_cpu_is_busy() {
     let _cpu = CPU.lock().unwrap();
     let _instance = kurt::KuInstance::new(Vendor::Cpu).unwrap();
-    let error = run(
-        include_str!("cases/diagnostics/unary_signature.ku"),
-        &mut io::sink(),
-    )
-    .unwrap_err();
+    let error = run("run/host/fail/runtime/unary_signature.ku").unwrap_err();
     assert_eq!(error.pc, 0);
     assert_eq!(
         error.message,
@@ -129,51 +126,8 @@ fn invalid_declarations_are_reported_even_when_the_cpu_is_busy() {
 }
 
 #[test]
-fn cpu_builtin_operations_preserve_script_results() {
+fn printing_binary_results_returns_unit() {
     let _cpu = CPU.lock().unwrap();
-    let mut output = Vec::new();
-    let value = run(include_str!("cases/vendor_binary.ku"), &mut output).unwrap();
+    let value = run("run/host/pass/vendor_binary.ku").unwrap();
     assert_eq!(value, Value::Unit);
-    assert_eq!(
-        String::from_utf8(output).unwrap(),
-        include_str!("cases/vendor_binary.stdout").replace("\r\n", "\n")
-    );
-}
-
-#[test]
-fn cpu_builtin_operations_reject_invalid_arithmetic() {
-    let _cpu = CPU.lock().unwrap();
-    for (source, expected) in [
-        (
-            include_str!("cases/arithmetic/addition_overflow.ku"),
-            "integer arithmetic overflow",
-        ),
-        (
-            include_str!("cases/arithmetic/division_overflow.ku"),
-            "integer arithmetic overflow",
-        ),
-        (
-            include_str!("cases/arithmetic/subtraction_overflow.ku"),
-            "integer arithmetic overflow",
-        ),
-        (
-            include_str!("cases/arithmetic/multiplication_overflow.ku"),
-            "integer arithmetic overflow",
-        ),
-        (
-            include_str!("cases/arithmetic/integer_division_by_zero.ku"),
-            "division by zero",
-        ),
-        (
-            include_str!("cases/arithmetic/float_division_by_zero.ku"),
-            "division by zero",
-        ),
-        (
-            include_str!("cases/arithmetic/mixed_operand_types.ku"),
-            "type error: operation requires numbers of the same kind",
-        ),
-    ] {
-        let error = run(source, &mut io::sink()).unwrap_err();
-        assert_eq!(error.message, expected, "{source}");
-    }
 }

@@ -1,8 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: pretty_output
-input_file: crates/kuai-syntax/tests/cases/functions/valid/tensor_type.ku
----
-(<func> (<proto> tensor_func ((<param> input: (<tensor> <f32> [B, C, H, W]))) -> (<tensor> <f32> [B, C, H, W])) (<block>
-  (<return> input)
-))

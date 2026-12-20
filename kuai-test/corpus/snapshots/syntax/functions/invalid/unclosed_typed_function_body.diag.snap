@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/unclosed_typed_function_body.ku
+---
+[Error] 33..33: Expected '}' at end of block

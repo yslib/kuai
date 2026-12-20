@@ -3,19 +3,39 @@ use syntax::cst::{self, Element, Kind, Node};
 use syntax::lexer::{Token, check_balanced};
 use syntax::name::Interner;
 
-fn reconstruct(node: Node<'_>, output: &mut String) {
+fn reconstruct(node: Node<'_>, output: &mut String, case: &str) {
     let start = output.len();
     for item in node.elements() {
         match item {
-            Element::Node(child) => reconstruct(child, output),
+            Element::Node(child) => reconstruct(child, output, case),
             Element::Token(t) => {
-                assert_eq!(t.span().start, output.len());
+                let offset = output.len();
                 output.push_str(t.text());
+                assert_eq!(t.span(), offset..output.len(), "{case}");
             }
         }
     }
-    assert_eq!(node.span(), start..output.len());
-    assert_eq!(node.text(), &output[start..]);
+    assert_eq!(node.span(), start..output.len(), "{case}");
+    assert_eq!(node.text(), &output[start..], "{case}");
+}
+
+fn assert_lossless(case: &str, input: &str) {
+    let tree = cst::parse(input)
+        .output
+        .unwrap_or_else(|| panic!("{case}: missing syntax tree"));
+    let mut text = String::with_capacity(input.len());
+    reconstruct(tree.root(), &mut text, case);
+    assert_eq!(text, input, "{case}");
+    let tokens: String = tree.tokens().map(|t| t.text()).collect();
+    assert_eq!(tokens, input, "{case}");
+}
+
+#[test]
+fn syntax_corpus_is_lossless() {
+    kuai_test::cases("syntax", |path| {
+        let input = kuai_test::read_case(path);
+        assert_lossless(&path.to_string_lossy(), &input);
+    });
 }
 
 #[test]
@@ -30,12 +50,7 @@ fn leaves_partition_the_source_even_after_recovery() {
         "let x = ☃ ; broken( \n  @[\n",
         "let y: Wrapper<(T | [M, ]\n; @",
     ] {
-        let parsed = cst::parse(input);
-        let tree = parsed.output.unwrap();
-        let mut text = String::new();
-        reconstruct(tree.root(), &mut text);
-        assert_eq!(text, input);
-        assert_eq!(tree.tokens().map(|t| t.text()).collect::<String>(), input);
+        assert_lossless(&format!("{input:?}"), input);
     }
 }
 

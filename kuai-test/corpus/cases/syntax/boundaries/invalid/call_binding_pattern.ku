@@ -1,0 +1,2 @@
+let a = [x | f(x) in xs];
+func next() {}

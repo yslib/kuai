@@ -1,0 +1,10 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/joint/invalid/recovery.ku
+---
+[Error] 4..5: Expected attribute in attribute group
+[Error] 22..23: Expected environment path after '..'
+[Error] 35..36: Environment binding source must be a static path
+[Error] 67..68: Parenthesize the tuple cell before '|' in a generator type
+[Error] 87..88: Expected ';' at end of expression statement
+[Error] 92..98: Import statements are no longer supported

@@ -1,0 +1,1 @@
+func f(x: T[(N+),M], next: i32) {}

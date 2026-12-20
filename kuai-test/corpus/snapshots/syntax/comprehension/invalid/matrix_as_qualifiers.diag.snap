@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/matrix_as_qualifiers.ku
+---
+[Error] 6..7: A comprehension must have exactly one body expression

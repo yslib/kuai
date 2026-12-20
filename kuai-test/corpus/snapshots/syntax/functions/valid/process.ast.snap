@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/process.ku
+---
+(<func> (<proto> process <(<generic> T: (<type> Numeric)), (<generic> U = <f32>)> ((<param> x: (<type> T)), (<param> y: (<type> U))) -> (<type> T)) (<block>
+  (<return> x)
+))

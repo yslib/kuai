@@ -1,8 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: pretty_output
-input_file: crates/kuai-syntax/tests/cases/functions/valid/helper_func.ku
----
-(<func> [@inline] (<proto> helper ((<param> x: <f32>)) -> <f32>) (<block>
-  (<return> (<*> x, (<f64> 2)))
-))

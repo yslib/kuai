@@ -1,0 +1,4 @@
+@intrinsic("sqrt") func sqrt(x: Any) -> f64;
+let x = 9;
+sqrt("9")
+sqrt(x)

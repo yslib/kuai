@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/lexical/invalid/invalid_token_before_statement.ku
+---
+[Error] 0..1: Invalid token

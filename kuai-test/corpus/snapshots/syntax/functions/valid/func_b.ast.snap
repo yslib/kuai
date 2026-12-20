@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/func_b.ku
+---
+(<func> (<proto> b ()) (<block>))

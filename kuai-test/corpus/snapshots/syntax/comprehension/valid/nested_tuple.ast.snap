@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/valid/nested_tuple.ku
+---
+(<comprehension> (<comprehension> (<tuple> i, j) | [(<in> j J)]) | [(<in> i I)])
+(<comprehension> (<+> x, y) | [(<in> (<tuple> x, y) pairs)])

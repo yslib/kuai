@@ -7,3 +7,6 @@ edition = "2024"
 driver = { path = "../kuai-driver" }
 kuai-ir = { path = "../kuai-ir" }
 kuai-executor = { path = "../kuai-executor" }
+
+[dev-dependencies]
+kuai-test = { path = "../../kuai-test" }

@@ -1,0 +1,17 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/valid/type_and_value_delimiters.ku
+---
+(<let> a: (<tensor> <f32> [(</> (<+> N, (<i64> 15)), (<i64> 16))]))
+(<let> b: (<tensor> (<type> Vector <<f32>>) [M, N]))
+(<let> c: (<generator_type> (<type> T) | [F]))
+(<let> d: (<generator_type> (<type> T) | _width))
+(<let> e: (<tensor> (<type> T) [_width, .._axes, _]))
+(<func> (<proto> map <(<generic> T: (<type> Atom)), (<generic> U: (<type> Bound) = (<generator_type> (<type> T) | F))> ((<param> x: (<generator_type> (<tensor> (<type> T) [..C]) | F))) -> (<tensor> (<type> T) [..F, ..C])) (<block>
+  (<tail> (<call> convert <(<generator_type> (<type> T) | F), (<tuple_type> (<type> K), (<type> V)), <unit_type>> (x)))
+))
+[(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)]
+(<tuple> x, y)
+(<comprehension> (<call> f (i)) | [(<in> i (<range> (<i64> 0)..N))])
+(<call> sum ((<generator> x | [(<in> x a)])))
+(<call> f ((<generator> x | [(<in> x a)]), y))

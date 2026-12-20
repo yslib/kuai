@@ -1,0 +1,2 @@
+@A { f(); } if p { g(); }
+func next() {}

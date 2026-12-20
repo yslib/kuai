@@ -1,0 +1,12 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/session/constants
+---
+[01_constants.ku]
+stdout: "42\n1.25\ntrue\n"
+stderr: ""
+value: Unit
+[02_read.ku]
+stdout: ""
+stderr: ""
+value: String("Kuai\0runtime")

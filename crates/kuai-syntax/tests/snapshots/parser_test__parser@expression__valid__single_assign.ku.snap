@@ -1,6 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: pretty_output
-input_file: crates/kuai-syntax/tests/cases/expression/valid/single_assign.ku
----
-(<set> x = (<i64> 42))

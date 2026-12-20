@@ -1,6 +1,0 @@
----
-source: crates/kuai-syntax/tests/parser_test.rs
-expression: pretty_output
-input_file: crates/kuai-syntax/tests/cases/expression/valid/access.ku
----
-(<set> r = (<call> foo <(<type> T)> (a, b)))

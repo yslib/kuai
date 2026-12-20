@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_hole_arithmetic.ku
+---
+(<let> x: (<tensor> (<type> T) [_]))
+(<func> (<proto> next ()) (<block>))

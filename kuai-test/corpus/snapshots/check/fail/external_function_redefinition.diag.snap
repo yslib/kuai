@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/fail/external_function_redefinition.ku
+---
+[Error] 71..76: duplicate declaration 'print'
+  26..31: also declared here

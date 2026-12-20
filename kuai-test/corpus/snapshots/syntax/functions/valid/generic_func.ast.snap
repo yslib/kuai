@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/generic_func.ku
+---
+(<func> (<proto> generic_func <(<generic> T)> ((<param> input: (<type> T))) -> (<type> T)) (<block>
+  (<return> input)
+))

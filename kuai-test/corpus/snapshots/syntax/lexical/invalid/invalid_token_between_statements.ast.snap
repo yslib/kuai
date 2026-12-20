@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/lexical/invalid/invalid_token_between_statements.ku
+---
+(<call> print ((<i64> 1)))
+(<call> print ((<i64> 2)))

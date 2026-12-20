@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_missing_cell.ku
+---
+(<let> x: (<generator_type> <type_error> | [N]))
+(<func> (<proto> next ()) (<block>))

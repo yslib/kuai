@@ -1,16 +1,40 @@
 use std::fmt::Write;
+use std::path::Path;
 use syntax::name::Interner;
 use syntax::parser::Parser;
 use syntax::pretty::print_ast;
 
+fn valid_ast(path: &Path, input: &str) -> String {
+    let mut interner = Interner::new();
+    let result = Parser::new(input, &mut interner).parse();
+    assert!(
+        result.is_ok(),
+        "{}: {:?}",
+        path.display(),
+        result.diagnostics
+    );
+    print_ast(&result.output.unwrap(), &interner)
+}
+
 #[test]
 fn test_parser() {
-    insta::glob!("**/*.ku", |path| {
-        let input = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
-        let mut interner = Interner::new();
-        let result = Parser::new(&input, &mut interner).parse();
-
-        if path.parent().unwrap().ends_with("invalid") {
+    kuai_test::cases("syntax", |path| {
+        // Diagnostics use byte ranges in the LF source stored in Git.
+        let input = kuai_test::read_case(path).replace("\r\n", "\n");
+        let dir = path.parent().unwrap();
+        if dir.ends_with("valid") {
+            let ast = valid_ast(path, &input);
+            let crlf = input.replace('\n', "\r\n");
+            assert_eq!(
+                valid_ast(path, &crlf),
+                ast,
+                "CRLF changed {}",
+                path.display()
+            );
+            kuai_test::snapshot(path, "ast", &ast);
+        } else if dir.ends_with("invalid") {
+            let mut interner = Interner::new();
+            let result = Parser::new(&input, &mut interner).parse();
             assert!(
                 result.has_errors(),
                 "{} must report a syntax error",
@@ -25,51 +49,44 @@ fn test_parser() {
                 )
                 .unwrap();
             }
-            insta::assert_snapshot!(diagnostics);
+            kuai_test::snapshot(path, "diag", &diagnostics);
+            let module = result
+                .output
+                .unwrap_or_else(|| panic!("{} lost the recovered module", path.display()));
+            let mut recovered = String::new();
+            for line in print_ast(&module, &interner).lines() {
+                // Empty field lists can leave an indented blank line.
+                if !line.trim().is_empty() {
+                    recovered.push_str(line);
+                }
+                recovered.push('\n');
+            }
+            if recovered.is_empty() {
+                recovered.push_str("<empty module>");
+            }
+            kuai_test::snapshot(path, "ast", &recovered);
         } else {
-            assert!(
-                result.is_ok(),
-                "{}: {:?}",
-                path.display(),
-                result.diagnostics
-            );
-            let pretty_output = print_ast(&result.output.unwrap(), &interner);
-            insta::assert_snapshot!(pretty_output);
+            panic!("expected a valid/ or invalid/ case, got {}", path.display());
         }
     });
 }
 
 #[test]
 fn lexical_error_does_not_truncate_input() {
-    let source = include_str!("cases/lexical/invalid/invalid_token_between_statements.ku");
+    let source = kuai_test::read_case("syntax/lexical/invalid/invalid_token_between_statements.ku");
     let mut interner = Interner::new();
-    let result = Parser::new(source, &mut interner).parse();
+    let result = Parser::new(&source, &mut interner).parse();
     assert!(result.has_errors());
     assert_eq!(result.output.unwrap().stmts.len(), 2);
-}
-
-#[test]
-fn crlf_line_endings_parse_like_lf() {
-    let lf = include_str!("cases/expression/valid/crlf_line_endings.ku").replace("\r\n", "\n");
-    let crlf = lf.replace('\n', "\r\n");
-    let mut interner = Interner::new();
-    let lf = Parser::new(&lf, &mut interner).parse();
-    let crlf = Parser::new(&crlf, &mut interner).parse();
-    assert!(lf.is_ok(), "{:?}", lf.diagnostics);
-    assert!(crlf.is_ok(), "{:?}", crlf.diagnostics);
-    assert_eq!(
-        print_ast(&lf.output.unwrap(), &interner),
-        print_ast(&crlf.output.unwrap(), &interner),
-    );
 }
 
 #[test]
 fn invalid_index_separator_preserves_next_index_and_statement() {
     use syntax::ast::{Expr, StmtImpl};
 
-    let source = include_str!("cases/expression/invalid/index_separator.ku");
+    let source = kuai_test::read_case("syntax/expression/invalid/index_separator.ku");
     let mut interner = Interner::new();
-    let result = Parser::new(source, &mut interner).parse();
+    let result = Parser::new(&source, &mut interner).parse();
     assert_eq!(result.errors().len(), 2);
     let stmts = result.output.unwrap().stmts;
     let StmtImpl::Expr(Expr::Comprehension(comp)) = &stmts[1].stmt else {
@@ -87,9 +104,9 @@ fn invalid_index_separator_preserves_next_index_and_statement() {
 fn missing_else_preserves_enclosing_syntax_and_next_statement() {
     use syntax::ast::{Expr, StmtImpl};
 
-    let source = include_str!("cases/conditional/invalid/missing_else.ku");
+    let source = kuai_test::read_case("syntax/conditional/invalid/missing_else.ku");
     let mut interner = Interner::new();
-    let result = Parser::new(source, &mut interner).parse();
+    let result = Parser::new(&source, &mut interner).parse();
     assert_eq!(result.errors().len(), 3);
     let stmts = result.output.unwrap().stmts;
     let StmtImpl::Expr(Expr::Comprehension(comp)) = &stmts[1].stmt else {

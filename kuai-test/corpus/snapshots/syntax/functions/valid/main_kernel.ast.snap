@@ -1,0 +1,10 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/main_kernel.ku
+---
+(<func> [@kernel(threads = (<i64> 256)), @optimize(level = (<i64> 3))] (<proto> main_kernel <(<generic> T: (<type> Numeric))> ((<param> input: (<tensor> (<type> T) [N, M])), (<param> config: (<type> Config <(<type> T)>))) -> (<tensor> (<type> T) [N, M])) (<block>
+  (<set> temp = (<call> helper ((<index> input [(<i64> 0), (<i64> 0)]))))
+  (<set> result = (<*> (<dot> input, xy), temp))
+  (<for> a (<range> (<i64> 0)..(<i64> 1) step (<i64> 5)) (<block>))
+  (<return> result)
+))

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/block_before_if.ku
+---
+[Error] 17..18: Expected 'else' in conditional expression
+[Error] 17..18: Expected ';' at end of expression statement

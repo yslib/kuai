@@ -9,4 +9,4 @@ kuai-ir = { path = "../kuai-ir" }
 
 [dev-dependencies]
 kuai-executor = { path = "../kuai-executor" }
-insta = { version = "1.45.0", features = ["glob"] }
+kuai-test = { path = "../../kuai-test" }

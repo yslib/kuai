@@ -1,0 +1,12 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/check/unsupported/environments_and_blocks.ku
+---
+[Error] 0..13: file environments are not supported yet
+[Error] 14..28: environment declarations are not supported yet
+[Error] 91..99: block expressions are not supported yet
+[Error] 112..114: block tails are not supported yet
+[Error] 124..126: block tails are not supported yet
+[Error] 145..146: block tails are not supported yet
+[Error] 149..156: returns without a value are not supported yet
+[Error] 164..166: unit expressions are not supported yet

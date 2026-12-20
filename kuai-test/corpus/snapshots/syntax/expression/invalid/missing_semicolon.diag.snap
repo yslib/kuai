@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/invalid/missing_semicolon.ku
+---
+[Error] 11..14: Expected ';' at end of let statement

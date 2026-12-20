@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/invalid/index_separator.ku
+---
+[Error] 16..20: Expected ',' or ']' after index expression
+[Error] 30..31: Expected ',' or ']' after index expression

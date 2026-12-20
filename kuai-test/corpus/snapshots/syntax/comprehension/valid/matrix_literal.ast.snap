@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/valid/matrix_literal.ku
+---
+[(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)]
+(<comprehension> [(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)] | [(<in> k K)])

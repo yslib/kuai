@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/invalid/generic_call_without_args.ku
+---
+[Error] 10..11: Expected '(' after generic arguments

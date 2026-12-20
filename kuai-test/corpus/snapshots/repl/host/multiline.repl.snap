@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/repl/host/multiline.ku
+---
+stdout: "21\n"
+stderr: ""

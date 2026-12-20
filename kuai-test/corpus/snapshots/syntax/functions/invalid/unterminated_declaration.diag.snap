@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/unterminated_declaration.ku
+---
+[Error] 24..24: Expected '{' at beginning of block

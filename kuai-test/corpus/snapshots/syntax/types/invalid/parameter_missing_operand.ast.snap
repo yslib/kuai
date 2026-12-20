@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_missing_operand.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> (<type> T) [(<+> N,
+<error>), M])), (<param> next: <i32>))) (<block>))

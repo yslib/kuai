@@ -1,0 +1,1 @@
+func f(x: (K,V | [N]), next: i32) {}

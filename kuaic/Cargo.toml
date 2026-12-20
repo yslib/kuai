@@ -8,4 +8,4 @@ clap = { version = "4.5.54", features = ["derive"] }
 driver = { path = "../crates/kuai-driver" }
 
 [dev-dependencies]
-insta = { version = "1.45.0", features = ["glob"] }
+kuai-test = { path = "../kuai-test" }

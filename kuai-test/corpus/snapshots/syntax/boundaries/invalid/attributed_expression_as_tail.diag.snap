@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/attributed_expression_as_tail.ku
+---
+[Error] 15..16: Expected ';' at end of expression statement

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/dim_expr/invalid/missing_operand.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [(<+> N, <error>)])))))
