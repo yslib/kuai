@@ -412,6 +412,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kuaic"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "driver",
+ "insta",
+]
+
+[[package]]
 name = "kurt"
 version = "0.1.0"
 dependencies = [

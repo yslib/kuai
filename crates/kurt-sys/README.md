@@ -14,7 +14,7 @@ cargo test -p kurt-sys -p kurt
 ```
 
 Cargo builds the static host and the default CPU plugin under its build output
-directory. Use `cargo run` and `cargo test` for development; Cargo supplies the
+directory. Use `cargo run -p kuai` and `cargo test` for development. Cargo supplies the
 plugin search path. Build scripts do not copy plugins beside executables.
 
 The `cpu` and `cuda` features select plugins and may be combined. CUDA requires

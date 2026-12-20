@@ -1,0 +1,28 @@
+---
+source: kuaic/tests/emit.rs
+expression: text
+input_file: kuaic/tests/cases/emit/branch.ku
+---
+mir registers=12 entry=bb0
+extern @0 = "sys_print"(Any) -> Unit
+bb0:
+  %1 = const 2
+  %0 = copy %1
+  %2 = copy %0
+  %3 = const 5
+  %4 = lt %2, %3
+  branch %4, bb1, bb2
+bb1:
+  %5 = const "small"
+  %6 = call @0(%5)
+  jump bb3
+bb2:
+  %7 = copy %0
+  %8 = neg %7
+  %0 = copy %8
+  jump bb3
+bb3:
+  %9 = copy %0
+  %10 = const 1
+  %11 = add %9, %10
+  return %11

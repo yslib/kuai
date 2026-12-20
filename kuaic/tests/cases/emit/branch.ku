@@ -1,0 +1,8 @@
+@extern("sys_print") func print(value: Any);
+let x = 2;
+if x < 5 {
+    print("small");
+} else {
+    x = -x;
+}
+x + 1

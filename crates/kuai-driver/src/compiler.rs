@@ -3,7 +3,7 @@ use crate::context::Context;
 use crate::diagnostic::{CompileResult, Diagnostic, Severity};
 use crate::lowering;
 use crate::symbol::SymbolTable;
-use kuai_ir::opcode;
+use kuai_ir::{hir, mir, opcode};
 use std::sync::Arc;
 use syntax::parser::Parser;
 
@@ -32,10 +32,20 @@ impl Compiler {
         Self::default()
     }
 
+    /// Parse and resolve a standalone script, stopping before control-flow lowering.
+    pub fn compile_hir(&self, source: &str) -> CompileResult<hir::Program> {
+        self.compile_inner(source, None, Ok)
+    }
+
+    pub fn compile_mir(&self, source: &str) -> CompileResult<mir::Program> {
+        self.compile_hir(source)
+            .map(|hir| lowering::mir::lower(&hir))
+    }
+
     /// Compile a standalone script without session globals. Both compilation
     /// modes return the final expression's value when it has no semicolon.
     pub fn compile(&self, source: &str) -> CompileResult<opcode::Program> {
-        self.compile_inner(source, None)
+        self.compile_inner(source, None, bytecode)
     }
 
     /// Compile against the current symbols. The program can run in any session
@@ -45,14 +55,15 @@ impl Compiler {
         source: &str,
         symbols: &SymbolTable,
     ) -> CompileResult<opcode::Program> {
-        self.compile_inner(source, Some(symbols))
+        self.compile_inner(source, Some(symbols), bytecode)
     }
 
-    fn compile_inner(
+    fn compile_inner<T>(
         &self,
         source: &str,
         symbols: Option<&SymbolTable>,
-    ) -> CompileResult<opcode::Program> {
+        finish: impl FnOnce(hir::Program) -> Result<T, String>,
+    ) -> CompileResult<T> {
         let mut context = Context::new();
         let parsed = Parser::new(source, &mut context.interner).parse();
         let mut diagnostics: Vec<Diagnostic> = parsed
@@ -74,9 +85,7 @@ impl Compiler {
         let Some(hir) = lowered.output else {
             return CompileResult::err(diagnostics);
         };
-        let mir = lowering::mir::lower(&hir);
-        let lir = lowering::lir::lower(&mir);
-        match lowering::opcode::lower(&lir) {
+        match finish(hir) {
             Ok(program) => CompileResult::with_diagnostics(program, diagnostics),
             Err(message) => {
                 diagnostics.push(Diagnostic::error(Severity::Error, ast.span, message));
@@ -84,4 +93,10 @@ impl Compiler {
             }
         }
     }
+}
+
+fn bytecode(hir: hir::Program) -> Result<opcode::Program, String> {
+    let mir = lowering::mir::lower(&hir);
+    let lir = lowering::lir::lower(&mir);
+    lowering::opcode::lower(&lir)
 }

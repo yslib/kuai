@@ -1,5 +1,6 @@
 //! Data shared by lowering stages and the scalar bytecode executor.
 
+mod display;
 pub mod expr;
 pub mod expr_abi;
 pub mod function;

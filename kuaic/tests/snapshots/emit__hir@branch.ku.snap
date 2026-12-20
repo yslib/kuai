@@ -1,0 +1,27 @@
+---
+source: kuaic/tests/emit.rs
+expression: text
+input_file: kuaic/tests/cases/emit/branch.ku
+---
+hir locals=1 body=b0
+extern @0 = "sys_print"(Any) -> Unit
+expressions:
+  e0 = const 2
+  e1 = local l0
+  e2 = const 5
+  e3 = lt e1, e2
+  e4 = const "small"
+  e5 = call @0(e4)
+  e6 = local l0
+  e7 = neg e6
+  e8 = local l0
+  e9 = const 1
+  e10 = add e8, e9
+b0:
+  l0 = e0
+  if e3 then b1 else b2
+  return e10
+b1:
+  eval e5
+b2:
+  l0 = e7
