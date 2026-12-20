@@ -4,7 +4,7 @@ expression: text
 input_file: kuaic/tests/cases/emit/branch.ku
 ---
 hir locals=1 body=b0
-extern @0 = "sys_print"(Any) -> Unit
+intrinsic @0 = "print"(Any) -> Unit
 expressions:
   e0 = const 2
   e1 = local l0

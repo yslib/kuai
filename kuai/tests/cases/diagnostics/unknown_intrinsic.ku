@@ -1,0 +1,3 @@
+@intrinsic("print") func print(value: Any);
+print(42);
+@intrinsic("custom.print") func echo(value: Any);

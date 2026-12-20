@@ -1,0 +1,6 @@
+@intrinsic("") func empty(value: Any);
+@intrinsic(42) func invalid(value: Any);
+@intrinsic("print") @extern("print") func both(value: Any);
+@intrinsic("print") func defined(value: Any) {}
+@intrinsic(symbol="print") func named(value: Any);
+@intrinsic("print", "other") func extra(value: Any);

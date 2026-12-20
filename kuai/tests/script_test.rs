@@ -106,7 +106,7 @@ fn cli_combines_aliased_unary_functions_with_binary_operations() {
 }
 
 #[test]
-fn cli_rejects_invalid_externals_before_printing() {
+fn cli_rejects_invalid_declarations_before_printing() {
     let stderr = cli_error("diagnostics/unary_signature.ku");
     assert!(
         stderr.contains("sqrt expects (Any)") && stderr.contains("f64"),
@@ -114,6 +114,20 @@ fn cli_rejects_invalid_externals_before_printing() {
     );
     let stderr = cli_error("diagnostics/unknown_extern.ku");
     assert!(stderr.contains("unknown external symbol 'add'"), "{stderr}");
+    let stderr = cli_error("diagnostics/unknown_intrinsic.ku");
+    assert!(
+        stderr.contains("unknown intrinsic 'custom.print'"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn extern_does_not_bind_a_vendor_intrinsic() {
+    let stderr = cli_error("diagnostics/extern_builtin.ku");
+    assert!(
+        stderr.contains("unknown external symbol 'sqrt'"),
+        "{stderr}"
+    );
 }
 
 #[cfg(feature = "cpu")]

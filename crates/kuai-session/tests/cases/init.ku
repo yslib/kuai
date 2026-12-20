@@ -1,2 +1,2 @@
-@extern("sys_print") func print(x: Any);
+@intrinsic("print") func print(x: Any);
 let x = 41;

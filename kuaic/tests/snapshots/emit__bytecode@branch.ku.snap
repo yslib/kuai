@@ -4,7 +4,7 @@ expression: text
 input_file: kuaic/tests/cases/emit/branch.ku
 ---
 bytecode registers=12
-extern @0 = "sys_print"(Any) -> Unit
+intrinsic @0 = "print"(Any) -> Unit
 0000: %1 = const 2
 0001: %0 = copy %1
 0002: %2 = copy %0

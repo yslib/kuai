@@ -65,7 +65,7 @@ fn compiles_the_standard_library_print_declaration() {
     assert!(
         String::from_utf8(hir.stdout)
             .unwrap()
-            .contains(r#"extern @0 = "sys_print"(Any) -> Unit"#)
+            .contains(r#"intrinsic @0 = "print"(Any) -> Unit"#)
     );
 }
 

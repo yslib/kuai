@@ -3,7 +3,7 @@
 mod code;
 mod hir;
 
-use crate::function::{ExternalFunction, FunctionId, ValueType};
+use crate::function::{ExternalFunction, FunctionId, FunctionKind, ValueType};
 use crate::global::{GlobalId, Import};
 use crate::storage::{Idx, IndexVec};
 use crate::tensor::{TensorData, TensorPayload, TensorPayloadId};
@@ -73,7 +73,11 @@ fn tables(
     declarations: &[(String, FunctionId)],
 ) -> fmt::Result {
     for (id, function) in functions.iter_enumerated() {
-        write!(f, "extern @{} = {:?}", id.index(), function.symbol)?;
+        let kind = match function.kind {
+            FunctionKind::Intrinsic => "intrinsic",
+            FunctionKind::Extern => "extern",
+        };
+        write!(f, "{kind} @{} = {:?}", id.index(), function.symbol)?;
         arguments(f, "", &function.parameters)?;
         writeln!(f, " -> {}", function.result)?;
     }

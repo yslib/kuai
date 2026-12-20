@@ -135,7 +135,7 @@ func price(x: f32) -> f32 {
 
 #[test]
 fn unit_tuple_prototypes_calls_and_block_continuations() {
-    let source = r#"@extern("sys_print") func print(x: Any) -> ();
+    let source = r#"@intrinsic("print") func print(x: Any) -> ();
 func noop() {}
 func stop() -> () { return; }
 func explicit() -> () { return (); }

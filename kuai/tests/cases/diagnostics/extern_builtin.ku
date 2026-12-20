@@ -1,0 +1,2 @@
+@extern("sqrt") func root(x: Any) -> f64;
+root(4);

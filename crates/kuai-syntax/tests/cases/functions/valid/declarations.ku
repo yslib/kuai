@@ -1,4 +1,5 @@
 func plain(x: i64);
-@extern("sys_print") func print(value: Any);
+@intrinsic("print") func print(value: Any);
+@extern("host_emit") func emit(value: Any);
 func defined() { return 1; }
 print(1);

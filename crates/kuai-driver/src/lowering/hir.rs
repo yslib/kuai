@@ -37,7 +37,11 @@ pub(crate) fn lower_in(
     for stmt in &module.stmts {
         if let ast::StmtImpl::Function(function) = &stmt.stmt {
             let name = &function.proto.name;
-            if function.body.is_some() && !stmt.attributes.iter().any(|attr| attr.name == "extern")
+            if function.body.is_some()
+                && !stmt
+                    .attributes
+                    .iter()
+                    .any(|attr| matches!(attr.name.as_str(), "extern" | "intrinsic"))
             {
                 lowerer.error(&name.span, "user-defined functions are not supported yet");
                 lowerer.declare(name, DeclarationKind::Invalid);

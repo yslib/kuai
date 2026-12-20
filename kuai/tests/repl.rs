@@ -74,7 +74,7 @@ fn repl_accepts_the_standard_library_print_declaration() {
 }
 
 #[test]
-fn repl_keeps_variables_and_external_declarations() {
+fn repl_keeps_variables_and_intrinsic_declarations() {
     let (out, err) = repl(include_str!("cases/repl/state.ku"));
     assert!(err.is_empty(), "{err}");
     assert_eq!(out, "41\n7\n");

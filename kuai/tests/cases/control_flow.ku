@@ -1,4 +1,4 @@
-@extern("sys_print") func print(value: Any);
+@intrinsic("print") func print(value: Any);
 let x = 2;
 print(x * x);
 if true {

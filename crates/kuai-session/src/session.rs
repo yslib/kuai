@@ -64,8 +64,8 @@ impl Session {
         self
     }
 
-    /// Restrict @extern declarations to the given symbols, regardless of script aliases.
-    /// By default all available external functions are allowed.
+    /// Restrict calls to the listed intrinsic IDs and external symbols, regardless
+    /// of script aliases. By default all available implementations are allowed.
     pub fn with_allowed_externals(mut self, symbols: &[&str]) -> Self {
         self.resources.restrict_externals(symbols);
         self

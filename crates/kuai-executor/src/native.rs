@@ -2,7 +2,7 @@
 use crate::Value;
 use crate::runtime::Runtime;
 use crate::vendor::{Builtins, Unary};
-use kuai_ir::function::{ExternalFunction, ValueType};
+use kuai_ir::function::{ExternalFunction, FunctionKind, ValueType};
 use kurt::KuInstance;
 
 type NativeFn = fn(&mut Runtime<'_>, &[Value]) -> Result<Value, String>;
@@ -17,6 +17,15 @@ enum Target<'a> {
     Vendor(Unary<'a>),
 }
 
+// @extern is reserved for host-provided symbols. It must never fall back to
+// a built-in operation, even when the names and signatures match.
+fn intrinsic_id(declaration: &ExternalFunction) -> Result<&str, String> {
+    match declaration.kind {
+        FunctionKind::Intrinsic => Ok(&declaration.symbol),
+        FunctionKind::Extern => Err(format!("unknown external symbol '{}'", declaration.symbol)),
+    }
+}
+
 /// Check every signature before acquiring the vendor's single live instance.
 /// Returns whether any declaration needs that instance.
 pub(crate) fn validate<'a>(
@@ -25,12 +34,16 @@ pub(crate) fn validate<'a>(
 ) -> Result<bool, String> {
     let mut needs_vendor = false;
     for declaration in declarations {
-        let name = declaration.symbol.as_str();
-        if !runtime.allows_external(name) {
-            return Err(format!("external symbol '{name}' is not allowed"));
+        if !runtime.allows_external(&declaration.symbol) {
+            let kind = match declaration.kind {
+                FunctionKind::Intrinsic => "intrinsic",
+                FunctionKind::Extern => "external symbol",
+            };
+            return Err(format!("{kind} '{}' is not allowed", declaration.symbol));
         }
+        let name = intrinsic_id(declaration)?;
         let (result, label) = match name {
-            "sys_print" => (ValueType::Unit, "Unit"),
+            "print" => (ValueType::Unit, "Unit"),
             _ => {
                 needs_vendor = true;
                 Unary::signature(name)?
@@ -38,7 +51,7 @@ pub(crate) fn validate<'a>(
         };
         if declaration.parameters != [ValueType::Any] || declaration.result != result {
             return Err(format!(
-                "external signature mismatch: {name} expects (Any) -> {label}"
+                "intrinsic signature mismatch: {name} expects (Any) -> {label}"
             ));
         }
     }
@@ -49,8 +62,8 @@ pub(crate) fn bind<'a>(
     declaration: &'a ExternalFunction,
     instance: Option<&'a KuInstance>,
 ) -> Result<BoundFunction<'a>, String> {
-    let target = match declaration.symbol.as_str() {
-        "sys_print" => Target::Host(print),
+    let target = match intrinsic_id(declaration)? {
+        "print" => Target::Host(print),
         name => Target::Vendor(Unary::bind(name, instance)?),
     };
     Ok(BoundFunction {
@@ -75,7 +88,7 @@ impl BoundFunction<'_> {
                 .all(|(ty, value)| value.matches_type(*ty))
         {
             return Err(format!(
-                "arguments do not match external function '{}'",
+                "arguments do not match intrinsic '{}'",
                 self.declaration.symbol
             ));
         }
@@ -88,7 +101,7 @@ impl BoundFunction<'_> {
         };
         if !result.matches_type(self.declaration.result) {
             return Err(format!(
-                "result does not match external function '{}'",
+                "result does not match intrinsic '{}'",
                 self.declaration.symbol
             ));
         }

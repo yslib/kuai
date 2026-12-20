@@ -1,6 +1,6 @@
-//! Built-in compile-time handling of declaration-only host functions.
+//! Lower declaration-only intrinsics and host symbols without binding them.
 use crate::diagnostic::{CompileResult, Diagnostic, Severity};
-use kuai_ir::function::{ExternalFunction, ValueType};
+use kuai_ir::function::{ExternalFunction, FunctionKind, ValueType};
 use std::collections::HashMap;
 use syntax::{ast, name::Interner};
 
@@ -21,7 +21,8 @@ pub(crate) fn lower(
         diagnostics.push(Diagnostic::error(
             Severity::Error,
             body.span.clone(),
-            "an external function must have no body; end its declaration with ';'".into(),
+            "an @intrinsic or @extern function must have no body; end its declaration with ';'"
+                .into(),
         ));
     }
     if !function.proto.generics.is_empty() {
@@ -75,8 +76,9 @@ pub(crate) fn lower(
         ));
     }
     match (symbol, result) {
-        (Some(symbol), Some(result)) if diagnostics.is_empty() => {
+        (Some((kind, symbol)), Some(result)) if diagnostics.is_empty() => {
             CompileResult::ok(ExternalFunction {
+                kind,
                 symbol,
                 parameters,
                 result,
@@ -90,37 +92,41 @@ fn symbol(
     attributes: &[ast::Attribute],
     name_span: &ast::Span,
     interner: &Interner,
-) -> Result<String, Diagnostic> {
+) -> Result<(FunctionKind, String), Diagnostic> {
     let [attribute] = attributes else {
         return Err(Diagnostic::error(
             Severity::Error,
             name_span.clone(),
-            "a function declaration requires exactly one @extern attribute".into(),
+            "a function declaration requires exactly one of @intrinsic or @extern".into(),
         ));
     };
     let error =
         |message: &str| Diagnostic::error(Severity::Error, attribute.span.clone(), message.into());
-    if attribute.name != "extern" {
-        return Err(error("unsupported function attribute; expected @extern"));
-    }
-    let [arg] = attribute.args.as_slice() else {
-        return Err(error(
-            "use @extern(\"symbol\") or @extern(symbol=\"symbol\"); ABI options are not supported yet",
-        ));
+    let kind = match attribute.name.as_str() {
+        "intrinsic" => FunctionKind::Intrinsic,
+        "extern" => FunctionKind::Extern,
+        _ => return Err(error("expected @intrinsic or @extern")),
     };
-    if let Some(name) = &arg.name
-        && interner.resolve(&name.id) != "symbol"
-    {
-        return Err(error("expected 'symbol' as the @extern argument name"));
+    let [arg] = attribute.args.as_slice() else {
+        return Err(error("expected exactly one string argument"));
+    };
+    if let Some(name) = &arg.name {
+        match kind {
+            FunctionKind::Intrinsic => return Err(error("use @intrinsic(\"id\")")),
+            FunctionKind::Extern if interner.resolve(&name.id) != "symbol" => {
+                return Err(error("expected 'symbol' as the @extern argument name"));
+            }
+            FunctionKind::Extern => {}
+        }
     }
     let ast::ArgumentValue::Expr(ast::Expr::Literal(ast::Literal::String(raw))) = &arg.value else {
-        return Err(error("external symbol must be a string literal"));
+        return Err(error("expected a string literal"));
     };
     raw.strip_prefix('"')
         .and_then(|s| s.strip_suffix('"'))
         .filter(|s| !s.is_empty() && !s.contains(['\\', '\0']))
-        .map(str::to_owned)
-        .ok_or_else(|| error("external symbol must be nonempty and contain no escapes or NUL"))
+        .map(|name| (kind, name.to_owned()))
+        .ok_or_else(|| error("expected a nonempty name without escapes or NUL"))
 }
 
 fn value_type(ty: &ast::TypeExpr, interner: &Interner) -> Option<ValueType> {

@@ -159,18 +159,18 @@ fn parallel_sessions_share_code_and_keep_separate_output() {
 }
 
 #[test]
-fn external_permissions_follow_the_session_and_the_symbol() {
+fn intrinsic_permissions_follow_the_session_and_the_id() {
     let compiler = Compiler::new();
     let source = include_str!("cases/aliased_print.ku");
     let program = compiler.compile(source).output.unwrap();
-    let mut a = Session::new(compiler.clone()).with_allowed_externals(&["sys_print"]);
+    let mut a = Session::new(compiler.clone()).with_allowed_externals(&["print"]);
     let mut b = Session::new(compiler).with_allowed_externals(&["echo"]);
     let mut output = Vec::new();
     let (mut input, mut error) = (io::empty(), io::sink());
     let mut io = Io::new(&mut input, &mut output, &mut error);
     a.run(&program, &mut io).unwrap();
     let denied = b.run(&program, &mut io).unwrap_err();
-    assert_eq!(denied.message, "external symbol 'sys_print' is not allowed");
+    assert_eq!(denied.message, "intrinsic 'print' is not allowed");
     assert!(matches!(
         b.eval(INIT, &mut io).result,
         Err(EvalError::Runtime(_))

@@ -1,1 +1,1 @@
-@extern("other") func print(value: Any);
+@extern("print") func print(value: Any);

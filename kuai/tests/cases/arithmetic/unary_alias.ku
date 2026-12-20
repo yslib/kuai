@@ -1,4 +1,4 @@
-@extern(symbol="sqrt") func root(x: Any) -> f64;
-@extern("abs") func magnitude(x: Any) -> Any;
-@extern("not") func invert(x: Any) -> Any;
+@intrinsic("sqrt") func root(x: Any) -> f64;
+@intrinsic("abs") func magnitude(x: Any) -> Any;
+@intrinsic("not") func invert(x: Any) -> Any;
 return root(magnitude(-4) + 5 + invert(7)) + invert(0.0) - 0.5;

@@ -119,7 +119,7 @@ impl<'i> Unary<'i> {
             | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "asinh" | "acosh" | "atanh" => {
                 Ok((ValueType::Float, "f64"))
             }
-            _ => Err(format!("unknown external symbol '{name}'")),
+            _ => Err(format!("unknown intrinsic '{name}'")),
         }
     }
 

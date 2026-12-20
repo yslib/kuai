@@ -1,0 +1,4 @@
+@intrinsic("print") func echo(value: Any);
+@extern(symbol="print") func custom(value: Any);
+echo(1);
+custom(2);

@@ -124,7 +124,7 @@ fn invalid_declarations_are_reported_even_when_the_cpu_is_busy() {
     assert_eq!(error.pc, 0);
     assert_eq!(
         error.message,
-        "external signature mismatch: sqrt expects (Any) -> f64"
+        "intrinsic signature mismatch: sqrt expects (Any) -> f64"
     );
 }
 

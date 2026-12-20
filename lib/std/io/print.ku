@@ -1,1 +1,1 @@
-@extern("sys_print") func print(value: Any);
+@intrinsic("print") func print(value: Any);

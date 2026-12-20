@@ -1,2 +1,2 @@
-@extern("sqrt") func sqrt(x: Any) -> f64;
+@intrinsic("sqrt") func sqrt(x: Any) -> f64;
 return sqrt("9");

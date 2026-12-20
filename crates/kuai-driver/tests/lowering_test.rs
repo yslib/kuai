@@ -81,7 +81,8 @@ fn shared_local_read_is_reevaluated_after_assignment() {
         let read = builder.read_local(local);
         let square = builder.binary(BinaryOp::Multiply, read, read);
         let function = builder.external(kuai_ir::function::ExternalFunction {
-            symbol: "sys_print".into(),
+            kind: kuai_ir::function::FunctionKind::Intrinsic,
+            symbol: "print".into(),
             parameters: vec![kuai_ir::function::ValueType::Any],
             result: kuai_ir::function::ValueType::Unit,
         });

@@ -1,2 +1,2 @@
-@extern("sys_print") func print(value: Any);
-@extern("sys_print") func print(other: Any);
+@extern("host_emit") func print(value: Any);
+@extern("host_emit") func print(other: Any);
