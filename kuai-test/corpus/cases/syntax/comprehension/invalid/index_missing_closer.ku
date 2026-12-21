@@ -1,0 +1,2 @@
+let x = A[(i,j) | (i,j) in ps;
+let survived: i32 = 1;

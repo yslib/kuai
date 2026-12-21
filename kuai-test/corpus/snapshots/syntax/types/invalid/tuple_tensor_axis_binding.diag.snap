@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_axis_binding.ku
+---
+[Error] 15..17: A type axis cannot bind a value with 'in'

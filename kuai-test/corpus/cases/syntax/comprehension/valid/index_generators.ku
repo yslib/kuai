@@ -1,0 +1,16 @@
+let g: ((i32,i64) | [M,N]) = ((i,j) | i in I, j in J);
+let t: (i32,i64)[M,N] = [(i,j) | i in I, j in J];
+let a = A[g];
+let b = A[t];
+let c = A[(i,j) | i in I, j in J];
+let d = A[((i,j) | i in I, j in J)];
+let e = A[[(i,j) | i in I, j in J]];
+let f = A[i | i in 0..N step 2, let x = mask[i], x,];
+let h = A[i if ok[i] else 0 | i in I];
+let k = X[(b, P[b,q]) | b in B, q in Q];
+let r = A[(i,j) | (i,j) in zip(I,J)][k0].field;
+let s = A[B[i | i in I], j];
+let u = A[(i | i in I), j];
+let v = [A[i] | i in I];
+let w = sum(A[i | i in I][k] | k in K);
+A[(i,j) | (i,j) in ps] = values;

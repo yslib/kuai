@@ -201,18 +201,14 @@ pub enum TypeExpr {
         generics: Vec<TypeExpr>,
         span: Span,
     },
-    Tensor {
-        base: Box<TypeExpr>,
-        shape: TypeShape,
-        span: Span,
-    },
     Tuple {
         items: Vec<TypeExpr>,
         span: Span,
     },
-    Generator {
+    Comprehension {
         cell: Box<TypeExpr>,
         frame: FramePattern,
+        form: ComprehensionForm,
         span: Span,
     },
     Error {
@@ -226,30 +222,37 @@ impl TypeExpr {
             Self::Unit(span)
             | Self::Primitive(_, span)
             | Self::Named { span, .. }
-            | Self::Tensor { span, .. }
             | Self::Tuple { span, .. }
-            | Self::Generator { span, .. }
+            | Self::Comprehension { span, .. }
             | Self::Error { span } => span,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComprehensionForm {
+    /// A cell with an explicit axis list, including the zero-axis suffix `[]`.
+    Materialized,
+    /// A parenthesized cell and frame separated by `|`.
+    Generator,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FramePattern {
     Wildcard(Span),
     Named(Ident),
-    Shape(TypeShape),
+    Axes(Axes),
     Error(Span),
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct TypeShape {
-    pub items: Vec<ShapeItem>,
+pub struct Axes {
+    pub items: Vec<Axis>,
     pub span: Span,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum ShapeItem {
+pub enum Axis {
     Extent { expr: DimExpr, span: Span },
     Hole(Span),
     Splice { name: Ident, span: Span },

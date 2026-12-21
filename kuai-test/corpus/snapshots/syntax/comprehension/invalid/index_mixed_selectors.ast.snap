@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_mixed_selectors.ku
+---
+(<let> x = (<index> A [i, (<generator> j | [(<in> j J)])]))
+(<let> survived: <i32> = (<i64> 1))

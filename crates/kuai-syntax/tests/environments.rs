@@ -254,15 +254,26 @@ let m = [1 2; 3 4];";
         let StmtImpl::VarDecl(decl) = &binding.stmt else {
             panic!()
         };
-        assert!(matches!(decl.ty, Some(TypeExpr::Generator { .. })));
+        assert!(matches!(
+            decl.ty,
+            Some(TypeExpr::Comprehension {
+                form: ComprehensionForm::Generator,
+                ..
+            })
+        ));
         assert!(matches!(init(binding), Expr::Generator(_)));
     }
     let func = function(magnitudes);
-    let Some(TypeExpr::Tensor { shape, .. }) = &func.proto.return_type else {
+    let Some(TypeExpr::Comprehension {
+        form: ComprehensionForm::Materialized,
+        frame: FramePattern::Axes(shape),
+        ..
+    }) = &func.proto.return_type
+    else {
         panic!()
     };
     assert!(
-        matches!(&shape.items[..], [ShapeItem::Splice { span, .. }] if &source[span.clone()] == "..F")
+        matches!(&shape.items[..], [Axis::Splice { span, .. }] if &source[span.clone()] == "..F")
     );
     let Some(Expr::Comprehension(comp)) = func.body.as_ref().unwrap().tail_expr() else {
         panic!()

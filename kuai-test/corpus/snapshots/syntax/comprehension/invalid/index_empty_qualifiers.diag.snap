@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_empty_qualifiers.ku
+---
+[Error] 14..15: Expected a qualifier after '|'

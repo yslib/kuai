@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_tuple_frame.ku
+---
+(<let> x: (<tuple_type> (<type> I), (<type> J), <type_error>))
+(<let> survived: <i32> = (<i64> 1))

@@ -1,0 +1,19 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/coordinate_sources.ku
+---
+(<let> mixed: (<tensor> (<tuple_type> <i32>, <f32>) [K]))
+(<let> nested: (<tensor> (<tuple_type> (<tuple_type> <i32>, <i32>), <i32>) [K]))
+(<let> coords: (<tensor> (<tuple_type> <i32>, <i64>) [K]))
+(<let> vector: (<tensor> <f32> [N]))
+(<let> table: (<tensor> <i32> [K, (<i64> 2)]))
+(<let> a = (<index> A [mixed]))
+(<let> b = (<index> A [nested]))
+(<let> c = (<index> vector [coords]))
+(<let> d = (<index> A [table]))
+(<let> e = (<index> A [(<generator> i | [(<in> i I), (<filter> j)])]))
+(<let> f = (<index> A [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) (<call> zip (I, J)))])]))
+(<let> g = (<index> A [(<i64> -1)]))
+(<let> h = (<index> A [(<tuple> I, J)]))
+(<let> k = (<index> A [I, J]))
+(<set> (<index> A [ids]) = rhs)

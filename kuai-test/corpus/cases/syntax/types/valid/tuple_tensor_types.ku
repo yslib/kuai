@@ -1,0 +1,19 @@
+struct Samples<M,N> {
+    points: (i32,i64)[M,N],
+    data: (f32,bool)[M,N],
+}
+
+func use_table<M,N,T: Atom,U,V,F: Frame,C: Shape,P = (i32,i64)[N]>(
+    points: (i32,i64)[N],
+    next: i32,
+) -> (i32,i64)[N] {
+    let a: (T,)[];
+    let b: (T,U)[0];
+    let c: ((T,U),V)[_,..F,(N+1)/2,];
+    let d: (T[N],U[N]);
+    let e: ((T,U)[N] | F);
+    let f: Box<(T,U)[..F]>[N];
+    let g: ((T,U) | [..F,..C]);
+    let h: (i32,i64,u64)[M,N];
+    convert::<(i32,i64)[N]>(points)
+}

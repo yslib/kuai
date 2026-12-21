@@ -78,9 +78,27 @@ impl Grammar<'_> {
             K::Error
         };
         self.complete(start, kind);
-        if matches!(kind, K::PrimitiveType | K::NamedType) && self.check(Token::LBracket) {
-            self.parse_type_shape();
+        if matches!(kind, K::PrimitiveType | K::NamedType | K::TupleType)
+            && self.check(Token::LBracket)
+        {
+            self.parse_axes();
             kind = K::TensorType;
+            self.complete(start, kind);
+        }
+        if self.check(Token::LBracket) {
+            match kind {
+                K::UnitType => self.report_error("A unit type cannot have an axis list"),
+                K::GeneratorType => {
+                    self.report_error("A generator type cannot have an axis suffix")
+                }
+                K::TensorType => self.report_error("A tensor type can have only one axis list"),
+                _ => {}
+            }
+            // Keep the invalid suffix inside this type, including its commas.
+            while self.check(Token::LBracket) {
+                self.parse_axes();
+            }
+            kind = K::Error;
             self.complete(start, kind);
         }
         kind
@@ -147,7 +165,7 @@ impl Grammar<'_> {
                 K::Name
             }
             Some(Token::LBracket) => {
-                self.parse_type_shape();
+                self.parse_axes();
                 K::Shape
             }
             _ => {
@@ -158,40 +176,57 @@ impl Grammar<'_> {
         }
     }
 
-    fn parse_type_shape(&mut self) {
-        let shape = self.mark();
+    fn parse_axes(&mut self) {
+        let axes = self.mark();
         self.advance();
         while self.current_token.is_some() && !self.check(Token::RBracket) {
             let start = self.mark();
-            let item = self.parse_shape_item();
+            let item = self.parse_axis();
             self.complete(start, item);
+            // A missing ']' must leave the outer type delimiter in place.
+            if matches!(
+                self.current_token,
+                None | Some(
+                    Token::Assign | Token::Arrow | Token::RParen | Token::LBrace | Token::SemiColon
+                )
+            ) || (self.check(Token::Gt) && !self.dimension_comparison())
+            {
+                break;
+            }
             if !self.check(Token::Comma) && !self.check(Token::RBracket) {
                 match item {
                     K::Splice => self.report_error("A splice must occupy a whole shape slot"),
                     K::Hole => self.report_error("A hole must occupy a whole shape slot"),
+                    K::Extent if self.check(Token::KwIn) => {
+                        self.report_error("A type axis cannot bind a value with 'in'")
+                    }
+                    K::Extent if self.check(Token::LParen) => {
+                        self.report_error("Function calls are not allowed in dimension expressions")
+                    }
                     K::Extent => {
                         self.report_error("Expected ',' or ']' after dimension expression")
                     }
                     _ => {}
                 }
-                if !self.check(Token::LBrace) {
-                    self.recover_dimension();
-                }
+                self.recover_dimension();
             }
             if !self.eat_type_comma() {
                 break;
             }
         }
         self.expect(Token::RBracket, "Expected ']' at end of shape expression");
-        self.complete(shape, K::Shape);
+        self.complete(axes, K::Shape);
+    }
+
+    // Keep a generic closer in Wrapper<T[N> but skip a disallowed
+    // comparison in T[N > 0] along with the rest of this extent.
+    fn dimension_comparison(&self) -> bool {
+        self.check(Token::Gt)
+            && matches!(self.peek(), Some(Token::IntegerLiteral | Token::Identifier))
     }
 
     fn recover_dimension(&mut self) {
-        // Keep a generic closer in Wrapper<T[N> but skip a disallowed
-        // comparison in T[N > 0] along with the rest of this extent.
-        if self.check(Token::Gt)
-            && matches!(self.peek(), Some(Token::IntegerLiteral | Token::Identifier))
-        {
+        if self.dimension_comparison() {
             self.advance();
         }
         self.synchronize_until(&[
@@ -204,7 +239,11 @@ impl Grammar<'_> {
         ]);
     }
 
-    fn parse_shape_item(&mut self) -> K {
+    fn parse_axis(&mut self) -> K {
+        if self.check(Token::Comma) {
+            self.report_error("Expected an axis before ','");
+            return K::Error;
+        }
         if self.eat(Token::DoubleDot) {
             if !self.check(Token::Identifier) || self.text() == "_" {
                 self.report_error("Expected a splice name after '..'");
@@ -237,7 +276,13 @@ impl Grammar<'_> {
                 self.complete(start, kind);
                 kind
             }
-            Some(Token::Identifier) if self.text() != "_" => {
+            Some(Token::Identifier) if self.text() == "_" => {
+                self.report_error("A hole must occupy a whole axis");
+                self.advance();
+                self.complete(start, K::Error);
+                return K::Error;
+            }
+            Some(Token::Identifier) => {
                 self.parse_identifier();
                 K::Name
             }

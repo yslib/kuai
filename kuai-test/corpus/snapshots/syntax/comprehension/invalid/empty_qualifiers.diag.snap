@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/empty_qualifiers.ku
 ---
-[Error] 5..6: A qualified expression requires at least one generator
+[Error] 5..6: Expected a qualifier after '|'

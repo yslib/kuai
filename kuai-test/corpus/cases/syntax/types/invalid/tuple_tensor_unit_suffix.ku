@@ -1,0 +1,2 @@
+let x: ()[N];
+let survived: i32 = 1;

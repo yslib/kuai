@@ -131,3 +131,31 @@ fn assignment_and_its_attributed_operand_have_distinct_spans() {
     assert_eq!(&source[span.clone()], "{ x }.field = v");
     assert_eq!(&source[block.span.clone()], "@A(x = { 1 }) { x }");
 }
+
+#[test]
+fn index_qualifiers_preserve_their_own_delimiters() {
+    let source = kuai_test::read_case("syntax/comprehension/valid/index_delimiters.ku");
+    let parsed = cst::parse(&source);
+    assert!(parsed.is_ok(), "{:?}", parsed.diagnostics);
+    let tree = parsed.output.unwrap();
+    let mut indices = tree.postorder().filter(|n| n.kind() == Kind::Indices);
+    for (kind, spelling) in [
+        (Kind::Qualified, "[(i,j) | (i,j) in ps]"),
+        (Kind::Generator, "[((i,j) | (i,j) in ps)]"),
+        (Kind::Comprehension, "[[(i,j) | (i,j) in ps]]"),
+    ] {
+        let index = indices.next().unwrap();
+        assert_eq!(index.text(), spelling);
+        assert_eq!(index.children().len(), 1);
+        let item = index.children().next().unwrap();
+        assert_eq!(item.kind(), kind);
+        assert_eq!(item.text(), &spelling[1..spelling.len() - 1]);
+        let qualified = if kind == Kind::Qualified {
+            item
+        } else {
+            item.children().next().unwrap()
+        };
+        assert_eq!(qualified.kind(), Kind::Qualified);
+        assert_eq!(qualified.text(), "(i,j) | (i,j) in ps");
+    }
+}

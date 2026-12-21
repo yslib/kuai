@@ -215,12 +215,26 @@ impl Grammar<'_> {
 
     pub(super) fn parse_qualified(&mut self, start: Mark, close: Token) {
         self.expect(Token::Pipe, "Expected '|' before qualifiers");
+        if self.check(close) {
+            self.report_error("Expected a qualifier after '|'");
+            self.complete(start, K::Qualified);
+            return;
+        }
         let mut has_generator = false;
         while self.current_token.is_some() && !self.check(close) {
             let begin = self.mark();
             let is_let = self.eat(Token::KwLet);
+            let head_start = self.span().start;
             let head = self.parse_expr();
             let kind = if is_let || self.check(Token::KwIn) {
+                if head != Form::Pattern {
+                    let end = self.tree.span(self.end).start;
+                    self.diagnostics.push(Diagnostic::error(
+                        Severity::Error,
+                        head_start..end.max(head_start),
+                        "Expected name or tuple of names in qualifier binding".into(),
+                    ));
+                }
                 if is_let {
                     self.expect(Token::Assign, "Expected '=' in qualifier binding");
                     self.parse_expr();
@@ -234,7 +248,6 @@ impl Grammar<'_> {
                     }
                 }
                 if head != Form::Pattern {
-                    self.report_error("Expected name or tuple of names in qualifier binding");
                     K::Error
                 } else if is_let {
                     K::LetQualifier
@@ -300,8 +313,25 @@ impl Grammar<'_> {
             Token::SemiColon,
             Token::Pipe,
         ];
+        let mut first = true;
         while !self.check(Token::RBracket) && self.current_token.is_some() {
-            self.parse_expr();
+            let item = self.mark();
+            if first && self.check(Token::Pipe) {
+                self.report_error("Expected an index expression before '|'");
+                self.complete(item, K::Error);
+            } else {
+                self.parse_expr();
+            }
+            if self.check(Token::Pipe) {
+                // A top-level comma already committed us to a selector list.
+                if !first {
+                    self.report_error(
+                        "Use a tuple body A[(i,j) | ...] or parenthesize the generator A[i,(j | ...)]",
+                    );
+                }
+                self.parse_qualified(item, Token::RBracket);
+                break;
+            }
             if let Some(token) = &self.current_token
                 && !BOUNDARIES.contains(token)
             {
@@ -311,6 +341,7 @@ impl Grammar<'_> {
             if !self.eat(Token::Comma) {
                 break;
             }
+            first = false;
         }
         self.expect(Token::RBracket, "Expected ']' at end of index access");
     }

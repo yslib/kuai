@@ -1,0 +1,2 @@
+let x: (I,J)[i in M];
+let survived: i32 = 1;

@@ -1,0 +1,2 @@
+let x = A[i | keep(i)];
+let survived: i32 = 1;

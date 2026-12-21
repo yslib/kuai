@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_mixed_selectors.ku
+---
+[Error] 15..16: Use a tuple body A[(i,j) | ...] or parenthesize the generator A[i,(j | ...)]

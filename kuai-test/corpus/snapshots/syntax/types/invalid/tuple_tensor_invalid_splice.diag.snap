@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_invalid_splice.ku
+---
+[Error] 15..16: Expected a splice name after '..'

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_generator_suffix.ku
+---
+[Error] 14..15: A generator type cannot have an axis suffix

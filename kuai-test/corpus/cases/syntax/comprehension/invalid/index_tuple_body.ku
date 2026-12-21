@@ -1,0 +1,2 @@
+let x = A[i,j | i in I, j in J];
+let survived: i32 = 1;

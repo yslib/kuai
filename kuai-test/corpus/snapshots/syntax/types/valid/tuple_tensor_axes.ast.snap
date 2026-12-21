@@ -1,0 +1,10 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/valid/tuple_tensor_axes.ku
+---
+(<let> points: (<tensor> (<tuple_type> <i32>, <i64>) [M, ..F, _]))
+(<let> fields: (<tuple_type> (<tensor> <i32> [M]), (<tensor> <i64> [N])))
+(<let> pairs: (<generator_type> (<tuple_type> <i32>, <i64>) | [M, N]))
+(<let> axis: (<generator_type> (<type> T) | [F]))
+(<let> spread: (<generator_type> (<type> T) | [..F]))
+(<func> (<proto> lift <(<generic> T: (<tensor> (<tuple_type> (<type> I), (<type> J)) [N]))> ((<param> x: (<type> T))) -> (<tensor> (<tuple_type> (<type> T)) [])))

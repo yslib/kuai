@@ -39,47 +39,55 @@ impl Lower<'_> {
                 generics: self.type_arguments(node),
                 span,
             },
-            K::TensorType => TypeExpr::Tensor {
-                base: Box::new(self.ty(node.child(0))),
-                shape: self.shape(node.child(1)),
-                span,
-            },
             K::TupleType => TypeExpr::Tuple {
                 items: node.children().map(|n| self.ty(n)).collect(),
                 span,
             },
-            K::GeneratorType => {
-                let cell = Box::new(self.ty(node.child(0)));
-                let frame = node.child(1);
+            K::TensorType | K::GeneratorType => {
+                let form = if node.kind() == K::TensorType {
+                    ComprehensionForm::Materialized
+                } else {
+                    ComprehensionForm::Generator
+                };
+                let mut children = node.children();
+                let (Some(cell), Some(frame)) = (children.next(), children.next()) else {
+                    return TypeExpr::Error { span };
+                };
+                let cell = Box::new(self.ty(cell));
                 let frame = match frame.kind() {
                     K::Hole => FramePattern::Wildcard(frame.span()),
                     K::Name => FramePattern::Named(self.ident(frame)),
-                    K::Shape => FramePattern::Shape(self.shape(frame)),
+                    K::Shape => FramePattern::Axes(self.axes(frame)),
                     _ => FramePattern::Error(frame.span()),
                 };
-                TypeExpr::Generator { cell, frame, span }
+                TypeExpr::Comprehension {
+                    cell,
+                    frame,
+                    form,
+                    span,
+                }
             }
             _ => TypeExpr::Error { span },
         }
     }
 
-    fn shape(&mut self, node: Node<'_>) -> TypeShape {
+    fn axes(&mut self, node: Node<'_>) -> Axes {
         let items = node
             .children()
             .map(|n| match n.kind() {
-                K::Splice => ShapeItem::Splice {
+                K::Splice => Axis::Splice {
                     name: self.ident(n.child(0)),
                     span: n.span(),
                 },
-                K::Hole => ShapeItem::Hole(n.span()),
-                K::Extent => ShapeItem::Extent {
+                K::Hole => Axis::Hole(n.span()),
+                K::Extent => Axis::Extent {
                     expr: self.dim(n.child(0)),
                     span: n.span(),
                 },
-                _ => ShapeItem::Error(n.span()),
+                _ => Axis::Error(n.span()),
             })
             .collect();
-        TypeShape {
+        Axes {
             items,
             span: node.span(),
         }

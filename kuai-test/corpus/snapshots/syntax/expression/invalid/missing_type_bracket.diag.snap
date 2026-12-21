@@ -2,5 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/invalid/missing_type_bracket.ku
 ---
-[Error] 19..20: Expected ',' or ']' after dimension expression
 [Error] 19..20: Expected ']' at end of shape expression

@@ -1,0 +1,2 @@
+let x: (I,J)[count(xs)];
+let survived: i32 = 1;

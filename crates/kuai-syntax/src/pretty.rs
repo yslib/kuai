@@ -391,22 +391,22 @@ impl Pretty for DimExpr {
     }
 }
 
-impl Pretty for ShapeItem {
+impl Pretty for Axis {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
         D: DocAllocator<'a>,
         D::Doc: Clone,
     {
         match self {
-            ShapeItem::Extent { expr, .. } => expr.to_doc(alloc, ctx),
-            ShapeItem::Hole(_) => alloc.text("_"),
-            ShapeItem::Splice { name, .. } => alloc.text("..").append(name.to_doc(alloc, ctx)),
-            ShapeItem::Error(_) => alloc.text("<error>"),
+            Axis::Extent { expr, .. } => expr.to_doc(alloc, ctx),
+            Axis::Hole(_) => alloc.text("_"),
+            Axis::Splice { name, .. } => alloc.text("..").append(name.to_doc(alloc, ctx)),
+            Axis::Error(_) => alloc.text("<error>"),
         }
     }
 }
 
-impl Pretty for TypeShape {
+impl Pretty for Axes {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
         D: DocAllocator<'a>,
@@ -425,7 +425,7 @@ impl Pretty for FramePattern {
         match self {
             FramePattern::Wildcard(_) => alloc.text("_"),
             FramePattern::Named(name) => name.to_doc(alloc, ctx),
-            FramePattern::Shape(shape) => shape.to_doc(alloc, ctx),
+            FramePattern::Axes(shape) => shape.to_doc(alloc, ctx),
             FramePattern::Error(_) => alloc.text("<error>"),
         }
     }
@@ -447,21 +447,22 @@ impl Pretty for TypeExpr {
                 }
                 doc.append(alloc.text(")")).group()
             }
-            TypeExpr::Tensor { base, shape, .. } => alloc
-                .text("(<tensor> ")
-                .append(base.to_doc(alloc, ctx))
-                .append(alloc.space())
-                .append(shape.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
             TypeExpr::Tuple { items, .. } => wrap_list(alloc, ctx, "(<tuple_type> ", items, ")"),
-            TypeExpr::Generator { cell, frame, .. } => alloc
-                .text("(<generator_type> ")
-                .append(cell.to_doc(alloc, ctx))
-                .append(alloc.text(" | "))
-                .append(frame.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
+            TypeExpr::Comprehension {
+                cell, frame, form, ..
+            } => {
+                let (tag, separator) = match form {
+                    ComprehensionForm::Materialized => ("(<tensor> ", " "),
+                    ComprehensionForm::Generator => ("(<generator_type> ", " | "),
+                };
+                alloc
+                    .text(tag)
+                    .append(cell.to_doc(alloc, ctx))
+                    .append(alloc.text(separator))
+                    .append(frame.to_doc(alloc, ctx))
+                    .append(alloc.text(")"))
+                    .group()
+            }
             TypeExpr::Error { .. } => alloc.text("<type_error>"),
         }
     }

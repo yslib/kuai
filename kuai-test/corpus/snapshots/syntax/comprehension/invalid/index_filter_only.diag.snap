@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_filter_only.ku
+---
+[Error] 21..22: A qualified expression requires at least one generator

@@ -1,0 +1,7 @@
+// 坐标与字段
+let points: (i32,i64)[M,..F,_];
+let fields: (i32[M],i64[N]);
+let pairs: ((i32,i64) | [M,N]);
+let axis: (T | [F]);
+let spread: (T | [..F]);
+func lift<T: (I,J)[N]>(x: T) -> (T,)[];

@@ -1,0 +1,20 @@
+env tools { ..std::tensor; }
+@tools
+func demo<T,U,F: Frame>(a: T[..F]) -> () {
+    let any: (T | _);
+    let one: (T | [_]);
+    let named: (T | F);
+    let single_axis: (T | [F]);
+    let zero: (T | []);
+    let empty: (T | [0]);
+    let xs: (T,U)[_width,.._axes,_];
+    let literal = [1 2; 3 4];
+    let pair = (i,j);
+    let mixed = f((x | x in X), y);
+    let lookup = A[i,j];
+    let singleton = A[(i,)];
+    let tail = A[i,];
+    let no_items = A[];
+    let result = @[tools] { A[(i,j) | (i,j) in pairs] };
+    ()
+}

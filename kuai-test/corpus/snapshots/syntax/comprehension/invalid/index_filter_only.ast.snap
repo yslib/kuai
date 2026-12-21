@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_filter_only.ku
+---
+(<let> x = (<index> A [(<generator> i | [(<filter> (<call> keep (i)))])]))
+(<let> survived: <i32> = (<i64> 1))

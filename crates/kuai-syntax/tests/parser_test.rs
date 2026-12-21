@@ -125,3 +125,32 @@ fn missing_else_preserves_enclosing_syntax_and_next_statement() {
     };
     assert_eq!(&source[expr.span.clone()], "a if p else b");
 }
+
+#[test]
+fn invalid_coordinates_preserve_the_following_declaration() {
+    use syntax::ast::StmtImpl;
+
+    for group in ["types", "comprehension"] {
+        kuai_test::cases(&format!("syntax/{group}/invalid"), |path| {
+            let source = kuai_test::read_case(path);
+            let Some(start) = source.find("let survived:") else {
+                return;
+            };
+            let module = Parser::new(&source, &mut Interner::new())
+                .parse()
+                .output
+                .unwrap();
+            let stmt = module.stmts.last().unwrap();
+            let StmtImpl::VarDecl(var) = &stmt.stmt else {
+                panic!("{}: lost the next declaration", path.display())
+            };
+            assert_eq!(
+                stmt.span,
+                start..source.trim_end().len(),
+                "{}",
+                path.display()
+            );
+            assert_eq!(&source[var.name.span.clone()], "survived");
+        });
+    }
+}

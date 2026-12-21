@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_generic.ku
+---
+[Error] 21..22: Expected ']' at end of shape expression

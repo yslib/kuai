@@ -1,0 +1,9 @@
+// 直接、带括号、物化
+a[(i,j) | (i,j) in ps];
+a[((i,j) | (i,j) in ps)];
+a[[(i,j) | (i,j) in ps]];
+a[
+    (b, p[b,k]) | b in B, // 共享批次
+    k in K,
+];
+a[i | let xs = rows(a), enabled, i in xs];

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_empty_qualifiers.ku
+---
+(<let> x = (<index> A [(<generator> i | [])]))
+(<let> survived: <i32> = (<i64> 1))

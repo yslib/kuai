@@ -1,0 +1,15 @@
+let mixed: (i32,f32)[K];
+let nested: ((i32,i32),i32)[K];
+let coords: (i32,i64)[K];
+let vector: f32[N];
+let table: i32[K,2];
+let a = A[mixed];
+let b = A[nested];
+let c = vector[coords];
+let d = A[table];
+let e = A[i | i in I, j];
+let f = A[(i,j) | (i,j) in zip(I,J)];
+let g = A[-1];
+let h = A[(I,J)];
+let k = A[I,J];
+A[ids] = rhs;

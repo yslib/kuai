@@ -1,0 +1,9 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/comprehension/valid/index_delimiters.ku
+---
+(<index> a [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) ps)])])
+(<index> a [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) ps)])])
+(<index> a [(<comprehension> (<tuple> i, j) | [(<in> (<tuple> i, j) ps)])])
+(<index> a [(<generator> (<tuple> b, (<index> p [b, k])) | [(<in> b B), (<in> k K)])])
+(<index> a [(<generator> i | [(<let> xs = (<call> rows (a))), (<filter> enabled), (<in> i xs)])])
