@@ -1,10 +1,16 @@
 use super::{arguments, tables};
 use crate::Operation;
 use crate::storage::Idx;
-use crate::{mir, opcode};
+use crate::{lir, mir, opcode};
 use std::fmt::{self, Display, Formatter};
 
 impl Display for mir::RegisterId {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        self.index().fmt(f)
+    }
+}
+
+impl Display for lir::RegisterId {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         self.index().fmt(f)
     }
@@ -90,6 +96,36 @@ impl Display for mir::Terminator {
             Self::Return(Some(value)) => write!(f, "return %{value}"),
             Self::Return(None) => f.write_str("return"),
         }
+    }
+}
+
+impl Display for lir::Program {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        use lir::Instruction::*;
+        writeln!(f, "lir registers={}", self.registers.len())?;
+        tables(
+            f,
+            &self.functions,
+            &self.tensor_payloads,
+            &self.globals,
+            &self.imports,
+            &self.declarations,
+        )?;
+        for instruction in &self.instructions {
+            match instruction {
+                Label(label) => writeln!(f, "L{label}:")?,
+                Operation(op) => writeln!(f, "  {op}")?,
+                Jump(label) => writeln!(f, "  jump L{label}")?,
+                Branch {
+                    condition,
+                    then_label,
+                    else_label,
+                } => writeln!(f, "  branch %{condition}, L{then_label}, L{else_label}")?,
+                Return(Some(value)) => writeln!(f, "  return %{value}")?,
+                Return(None) => writeln!(f, "  return")?,
+            }
+        }
+        Ok(())
     }
 }
 

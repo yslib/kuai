@@ -1,0 +1,16 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/kuaic/recovery/expression.ku
+---
+Module@0..13
+  Statement@0..9
+    Let@0..8
+      KwLet@0..3 "let"
+      Name@4..5
+        Identifier@4..5 "x"
+      Assign@6..7 "="
+      Error@8..8
+    SemiColon@8..9 ";"
+  Tail@10..12
+    Literal@10..12
+      IntegerLiteral@10..12 "42"

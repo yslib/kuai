@@ -1,0 +1,26 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/kuaic/syntax/expressions.ku
+---
+Module@0..43
+  Comment@0..15 "// unknown name"
+  Statement@16..42
+    Let@16..41
+      KwLet@16..19 "let"
+      Name@20..21
+        Identifier@20..21 "x"
+      Assign@22..23 "="
+      Binary(Star)@24..41
+        Parens@24..37
+          LParen@24..25 "("
+          Binary(Plus)@25..36
+            Name@25..32
+              Identifier@25..32 "missing"
+            Plus@33..34 "+"
+            Literal@35..36
+              IntegerLiteral@35..36 "1"
+          RParen@36..37 ")"
+        Star@38..39 "*"
+        Literal@40..41
+          IntegerLiteral@40..41 "2"
+    SemiColon@41..42 ";"

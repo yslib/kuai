@@ -1,7 +1,6 @@
-use clap::{Parser, ValueEnum};
-use driver::compiler::Compiler;
+use clap::Parser;
+use driver::compiler::{Compiler, Emit};
 use driver::diagnostic::{CompileResult, Severity};
-use std::fmt::Display;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -17,20 +16,12 @@ struct Args {
     #[arg(long, conflicts_with = "emit")]
     check: bool,
 
-    /// Write the selected IR as text to stdout.
-    #[arg(long, value_enum)]
+    #[arg(long, help = format!("Write one stage to stdout ({})", Emit::names().collect::<Vec<_>>().join(", ")))]
     emit: Option<Emit>,
 
     /// Source file, or - for stdin.
     #[arg(required_unless_present = "print_libdir")]
     file: Option<PathBuf>,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum Emit {
-    Hir,
-    Mir,
-    Bytecode,
 }
 
 fn main() -> io::Result<ExitCode> {
@@ -52,20 +43,14 @@ fn main() -> io::Result<ExitCode> {
         }
     };
     let compiler = Compiler::new();
-    let emit = args.emit.is_some();
-    match args.emit {
-        None | Some(Emit::Hir) => report(&file, &source, compiler.compile_hir(&source), emit),
-        Some(Emit::Mir) => report(&file, &source, compiler.compile_mir(&source), emit),
-        Some(Emit::Bytecode) => report(&file, &source, compiler.compile(&source), emit),
-    }
+    let result = match args.emit {
+        None => compiler.compile_hir(&source).map(|_| String::new()),
+        Some(stage) => compiler.emit(&source, stage),
+    };
+    report(&file, &source, result)
 }
 
-fn report<T: Display>(
-    file: &Path,
-    source: &str,
-    result: CompileResult<T>,
-    emit: bool,
-) -> io::Result<ExitCode> {
+fn report(file: &Path, source: &str, result: CompileResult<String>) -> io::Result<ExitCode> {
     let diagnostic = |offset: usize, level: &str, message: &str| {
         let before = &source[..offset];
         let line = before.bytes().filter(|&b| b == b'\n').count() + 1;
@@ -83,11 +68,12 @@ fn report<T: Display>(
             diagnostic(label.span.start, "note", &label.message);
         }
     }
-    let Some(program) = result.output else {
-        return Ok(ExitCode::FAILURE);
-    };
-    if emit {
-        write!(io::stdout().lock(), "{program}")?;
+    if let Some(text) = &result.output {
+        io::stdout().lock().write_all(text.as_bytes())?;
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(if result.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }

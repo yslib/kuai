@@ -1,0 +1,2 @@
+# CST snapshots include byte offsets in the original file.
+*.ku text eol=lf

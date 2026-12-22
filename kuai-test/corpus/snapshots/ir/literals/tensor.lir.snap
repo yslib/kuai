@@ -1,0 +1,11 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/literals/tensor.ku
+---
+lir registers=3
+tensor #0 = i64[2, 3] column_major [1, 4, 2, 5, 3, 6]
+L0:
+  %1 = load_tensor #0
+  %0 = copy %1
+  %2 = copy %0
+  return %2

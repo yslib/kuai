@@ -1,4 +1,4 @@
-//! A lossless syntax tree over borrowed source. Tokens are stored once in
+//! A lossless syntax tree over borrowed or owned source. Tokens are stored once in
 //! source order, including comments, whitespace and rejected lexemes. Nodes
 //! cover half-open token intervals and only store edges to other nodes.
 //! Consequently a parent owns the trivia between its children. No trivia
@@ -9,6 +9,7 @@ use crate::diagnostic::CompileResult;
 use crate::lexer::Token;
 use crate::name::Interner;
 use logos::Logos;
+use std::borrow::Cow;
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,10 +92,13 @@ pub enum Kind {
     Error,
 }
 
+pub type Parse<'s> = CompileResult<Tree<'s>>;
+
 /// Parse without constructing an AST or interning identifiers. On errors
-/// the partial tree still contains every byte of the input.
-pub fn parse(source: &str) -> CompileResult<Tree<'_>> {
-    crate::parser::parse_cst(source)
+/// the partial tree still contains every byte of the input. Pass a String
+/// to keep the tree and its source together across requests.
+pub fn parse<'s>(source: impl Into<Cow<'s, str>>) -> Parse<'s> {
+    crate::parser::parse_cst(source.into())
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -115,7 +119,7 @@ struct Data {
 
 #[derive(Debug)]
 pub struct Tree<'s> {
-    source: &'s str,
+    source: Cow<'s, str>,
     leaves: Vec<Leaf>,
     nodes: Vec<Data>,
     edges: Vec<Id>,
@@ -140,8 +144,8 @@ pub enum Element<'a> {
 }
 
 impl<'s> Tree<'s> {
-    pub fn source(&self) -> &'s str {
-        self.source
+    pub fn source(&self) -> &str {
+        &self.source
     }
 
     pub fn root(&self) -> Node<'_> {
@@ -149,6 +153,22 @@ impl<'s> Tree<'s> {
             tree: self,
             id: Id(self.nodes.len() - 1),
         }
+    }
+
+    /// Deepest node covering a half-open byte range. A cursor belongs to
+    /// the node on its right, except at EOF where it selects to the left.
+    pub fn covering_node(&self, span: Span) -> Option<Node<'_>> {
+        self.source.get(span.clone())?;
+        let mut node = self.root();
+        while let Some(child) = node.children().find(|child| {
+            let range = child.span();
+            range.start <= span.start
+                && span.end <= range.end
+                && (span.start < range.end || span.start == self.source.len())
+        }) {
+            node = child;
+        }
+        Some(node)
     }
 
     /// Children always precede their parent, in left-to-right order. A
@@ -271,10 +291,10 @@ pub(crate) struct Builder<'s> {
 }
 
 impl<'s> Builder<'s> {
-    pub fn new(source: &'s str) -> Self {
+    pub fn new(source: Cow<'s, str>) -> Self {
         let mut leaves = Vec::new();
         let mut end = 0;
-        for (result, span) in Token::lexer(source).spanned() {
+        for (result, span) in Token::lexer(&source).spanned() {
             if span.start != end {
                 leaves.push(Leaf {
                     kind: Token::Whitespace,
@@ -314,7 +334,7 @@ impl<'s> Builder<'s> {
         self.tree.offset(index)..self.tree.offset(index + 1)
     }
 
-    pub fn text(&self, index: usize) -> &'s str {
+    pub fn text(&self, index: usize) -> &str {
         &self.tree.source[self.span(index)]
     }
 

@@ -31,6 +31,27 @@ fn assert_lossless(case: &str, input: &str) {
 }
 
 #[test]
+fn covering_node_keeps_the_enclosing_grammar_and_file_offsets() {
+    let input = kuai_test::read_case("syntax/functions/valid/where_multiline.ku");
+    let start = input.find("N / 2 % 4").unwrap();
+    let end = start + "N / 2 % 4".len();
+    let tree = cst::parse(input).output.unwrap();
+    let node = tree.covering_node(start..end).unwrap();
+    assert!(matches!(node.kind(), Kind::DimBinary(_)));
+    assert_eq!(node.span(), start..end);
+    assert_eq!(node.text(), "N / 2 % 4");
+    assert_eq!(tree.covering_node(start..start).unwrap().kind(), Kind::Name);
+    let other = tree.source().find("0 < N").unwrap();
+    assert_eq!(
+        tree.covering_node(start..other + 1).unwrap().kind(),
+        Kind::WhereClause
+    );
+    assert!(tree.covering_node(end..start).is_none());
+    assert!(tree.covering_node(0..tree.source().len() + 1).is_none());
+    assert!(tree.covering_node(0..4).is_none());
+}
+
+#[test]
 fn syntax_corpus_is_lossless() {
     kuai_test::cases("syntax", |path| {
         let input = kuai_test::read_case(path);

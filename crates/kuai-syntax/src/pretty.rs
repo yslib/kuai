@@ -1,6 +1,9 @@
 use crate::ast::*;
+use crate::cst::{Element, Node};
+use crate::lexer::Token;
 use crate::name::Interner;
 use pretty::{Arena, DocAllocator, DocBuilder};
+use std::fmt::Write;
 
 pub struct PrintContext<'a> {
     pub interner: &'a Interner,
@@ -825,6 +828,39 @@ impl Pretty for Module {
         let tail = self.tail.iter().map(|tail| tail.to_doc(alloc, ctx));
         alloc.intersperse(header.chain(statements).chain(tail), alloc.hardline())
     }
+}
+
+/// Show grammar nodes and token spellings with absolute UTF-8 byte offsets.
+/// Use an explicit stack for long chains of left-associative operators.
+pub fn print_cst(root: Node<'_>) -> String {
+    let mut out = format!("{:?}@{:?}\n", root.kind(), root.span());
+    let mut stack = vec![root.elements()];
+    while let Some(children) = stack.last_mut() {
+        let next = children.next();
+        let indent = stack.len() * 2;
+        match next {
+            Some(Element::Node(node)) => {
+                writeln!(out, "{:indent$}{:?}@{:?}", "", node.kind(), node.span()).unwrap();
+                stack.push(node.elements());
+            }
+            Some(Element::Token(token)) if token.kind() != Token::Whitespace => {
+                writeln!(
+                    out,
+                    "{:indent$}{:?}@{:?} {:?}",
+                    "",
+                    token.kind(),
+                    token.span(),
+                    token.text()
+                )
+                .unwrap();
+            }
+            Some(Element::Token(_)) => {}
+            None => {
+                stack.pop();
+            }
+        }
+    }
+    out
 }
 
 pub fn print_ast(ast: &Module, interner: &Interner) -> String {

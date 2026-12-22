@@ -3,12 +3,13 @@ mod expressions;
 mod types;
 
 use crate::ast::{Module, PrimitiveType, Span};
-use crate::cst::{Builder, Kind as K, Mark, Tree};
+use crate::cst::{self, Builder, Kind as K, Mark, Tree};
 use crate::diagnostic::{CompileResult, Diagnostic, Severity};
 use crate::lexer::Token;
 use crate::name::Interner;
 use crate::operators::{self, Prefix, Tail};
 use expressions::Form;
+use std::borrow::Cow;
 
 pub trait FromToken {
     fn from_token(token: Token) -> Self;
@@ -42,11 +43,11 @@ impl<'source> Parser<'source> {
     }
 
     pub fn parse(&mut self) -> CompileResult<Module> {
-        parse_cst(self.source).map(|tree| tree.lower(self.interner))
+        cst::parse(self.source).map(|tree| tree.lower(self.interner))
     }
 }
 
-pub(crate) fn parse_cst(source: &str) -> CompileResult<Tree<'_>> {
+pub(crate) fn parse_cst(source: Cow<'_, str>) -> CompileResult<Tree<'_>> {
     let mut parser = Grammar {
         tree: Builder::new(source),
         cursor: 0,

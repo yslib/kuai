@@ -51,10 +51,33 @@ fn emits_each_stage_without_running_the_program() {
             "--check printed output for {}",
             path.display()
         );
-        for stage in ["hir", "mir", "bytecode"] {
+        for stage in ["hir", "mir", "lir", "bytecode"] {
             let text = compile(path, &format!("--emit={stage}"));
             kuai_test::snapshot(path, stage, &text);
         }
+    });
+}
+
+#[test]
+fn syntax_outputs_stop_before_name_resolution() {
+    kuai_test::cases("kuaic/syntax", |path| {
+        for stage in ["cst", "ast"] {
+            kuai_test::snapshot(path, stage, &compile(path, &format!("--emit={stage}")));
+        }
+    });
+}
+
+#[test]
+fn syntax_errors_keep_the_recovered_cst_only() {
+    kuai_test::cases("kuaic/recovery", |path| {
+        let output = run("--emit=cst", path);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.stderr, run("--check", path).stderr);
+        kuai_test::snapshot(path, "cst", &String::from_utf8(output.stdout).unwrap());
+        assert_eq!(
+            diagnostics(path, "--emit=ast"),
+            diagnostics(path, "--check")
+        );
     });
 }
 
@@ -119,7 +142,7 @@ fn diagnostics(path: &Path, option: &str) -> String {
 fn errors_go_to_stderr_without_partial_ir() {
     kuai_test::cases("kuaic/fail", |path| {
         let errors = diagnostics(path, "--check");
-        for option in ["--emit=hir", "--emit=mir", "--emit=bytecode"] {
+        for option in ["--emit=hir", "--emit=mir", "--emit=lir", "--emit=bytecode"] {
             assert_eq!(
                 diagnostics(path, option),
                 errors,

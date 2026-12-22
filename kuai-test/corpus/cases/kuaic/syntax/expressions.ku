@@ -1,0 +1,2 @@
+// unknown name
+let x = (missing + 1) * 2;
