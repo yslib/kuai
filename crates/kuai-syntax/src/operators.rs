@@ -1,6 +1,6 @@
 //! Built-in Pratt operators. Each row declares a token's spelling and its roles
-//! before or after an expression. `dim` opts an infix operator into tensor
-//! shapes. Delimiters such as `=`, `|` and `..` belong to their enclosing grammar.
+//! for values, dimension arithmetic and dimension comparisons.
+//! Delimiters such as `=`, `|` and `..` belong to their enclosing grammar.
 use crate::lexer::Token;
 
 macro_rules! operator_table {
@@ -8,16 +8,17 @@ macro_rules! operator_table {
         $emit! {
             $($context)?
             KwIf        "if" { ternary Conditional(Conditional, Right); }
-            Eq          "==" { infix Equal(Equality, Left); }
-            Ne          "!=" { infix NotEqual(Equality, Left); }
-            Lt          "<"  { infix Less(Comparison, Left); }
-            Le          "<=" { infix LessEqual(Comparison, Left); }
-            Gt          ">"  { infix Greater(Comparison, Left); }
-            Ge          ">=" { infix GreaterEqual(Comparison, Left); }
-            Plus        "+"  { infix Plus(Sum, Left) dim Add; }
-            Minus       "-"  { prefix Negate(Prefix); infix Minus(Sum, Left) dim Sub; }
-            Star        "*"  { infix Star(Product, Left) dim Mul; }
-            Slash       "/"  { infix Slash(Product, Left) dim Div; }
+            Eq          "==" { infix(Equality, Left) value Equal compare Eq; }
+            Ne          "!=" { infix(Equality, Left) value NotEqual compare Ne; }
+            Lt          "<"  { infix(Comparison, Left) value Less compare Lt; }
+            Le          "<=" { infix(Comparison, Left) value LessEqual compare Le; }
+            Gt          ">"  { infix(Comparison, Left) value Greater compare Gt; }
+            Ge          ">=" { infix(Comparison, Left) value GreaterEqual compare Ge; }
+            Plus        "+"  { infix(Sum, Left) value Plus dim Add; }
+            Minus       "-"  { prefix Negate(Prefix); infix(Sum, Left) value Minus dim Sub; }
+            Star        "*"  { infix(Product, Left) value Star dim Mul; }
+            Slash       "/"  { infix(Product, Left) value Slash dim Div; }
+            Percent     "%"  { infix(Product, Left) dim Rem; }
             Dot         "."  { postfix Member(Postfix); }
             DoubleColon "::" { postfix Qualified(Postfix); }
             LParen      "("  { postfix Call(Postfix); }
@@ -74,13 +75,13 @@ pub(crate) enum Tail {
 macro_rules! define_operators {
     ($($token:ident $symbol:literal {
         $(prefix $prefix:ident($prefix_prec:ident);)?
-        $(infix $binary:ident($prec:ident, $assoc:ident) $(dim $dim:ident)?;)?
+        $(infix($prec:ident, $assoc:ident) $(value $binary:ident)? $(dim $dim:ident)? $(compare $cmp:ident)?;)?
         $(ternary $ternary:ident($ternary_prec:ident, $ternary_assoc:ident);)?
         $(postfix $postfix:ident($postfix_prec:ident);)?
     })*) => {
         #[derive(Debug, Clone, Copy, PartialEq)]
         pub enum BinaryOp {
-            $($( $binary, )?)*
+            $($( $( $binary, )? )?)*
         }
 
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,23 +92,46 @@ macro_rules! define_operators {
         impl BinaryOp {
             pub(crate) fn pretty_label(self) -> &'static str {
                 match self {
-                    $($( Self::$binary => concat!("<", $symbol, ">"), )?)*
-                }
-            }
-
-            fn dimension(self) -> Option<DimBinaryOp> {
-                match self {
-                    $($( $( Self::$binary => Some(DimBinaryOp::$dim), )? )?)*
-                    _ => None,
+                    $($( $( Self::$binary => concat!("<", $symbol, ">"), )? )?)*
                 }
             }
         }
 
         impl DimBinaryOp {
-            pub(crate) fn binary(self) -> BinaryOp {
+            pub(crate) fn pretty_label(self) -> &'static str {
                 match self {
-                    $($( $( Self::$dim => BinaryOp::$binary, )? )?)*
+                    $($( $( Self::$dim => concat!("<", $symbol, ">"), )? )?)*
                 }
+            }
+        }
+
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum DimCompareOp {
+            $($( $( $cmp, )? )?)*
+        }
+
+        impl DimCompareOp {
+            pub(crate) fn symbol(self) -> &'static str {
+                match self {
+                    $($( $( Self::$cmp => $symbol, )? )?)*
+                }
+            }
+        }
+
+        pub(crate) fn dim_compare(token: Token) -> Option<DimCompareOp> {
+            match token {
+                $($( $( Token::$token => Some(DimCompareOp::$cmp), )? )?)*
+                _ => None,
+            }
+        }
+
+        pub(crate) fn dim_infix(token: &Token) -> Option<(u8, DimBinaryOp, u8)> {
+            match token {
+                $($( $(Token::$token => {
+                    let (left, right) = Associativity::$assoc.binding_powers(Precedence::$prec);
+                    Some((left, DimBinaryOp::$dim, right))
+                },)? )?)*
+                _ => None,
             }
         }
 
@@ -123,11 +147,11 @@ macro_rules! define_operators {
         pub(crate) fn tail(token: &Token) -> Option<(u8, Tail)> {
             match token {
                 $(
-                    $(Token::$token => {
+                    $($(Token::$token => {
                         let (left_bp, right_bp) =
                             Associativity::$assoc.binding_powers(Precedence::$prec);
                         Some((left_bp, Tail::Binary { op: BinaryOp::$binary, right_bp }))
-                    },)?
+                    },)?)?
                     $(Token::$token => {
                         let (left_bp, right_bp) =
                             Associativity::$ternary_assoc.binding_powers(Precedence::$ternary_prec);
@@ -141,13 +165,6 @@ macro_rules! define_operators {
     };
 }
 operator_table!(define_operators);
-
-pub(crate) fn dim_infix(token: &Token) -> Option<(u8, DimBinaryOp, u8)> {
-    let (left_bp, Tail::Binary { op, right_bp }) = tail(token)? else {
-        return None;
-    };
-    Some((left_bp, op.dimension()?, right_bp))
-}
 
 #[cfg(test)]
 mod tests {

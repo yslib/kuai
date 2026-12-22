@@ -1,0 +1,1 @@
+@kernel func f<N>(x: f32[N]) -> f32[(N+15)/16] where N % 16 == 0, N > 0, {}

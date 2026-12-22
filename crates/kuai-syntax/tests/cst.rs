@@ -159,3 +159,29 @@ fn index_qualifiers_preserve_their_own_delimiters() {
         assert_eq!(qualified.text(), "(i,j) | (i,j) in ps");
     }
 }
+
+#[test]
+fn where_is_part_of_the_prototype_and_owns_the_trailing_comma() {
+    let input = kuai_test::read_case("syntax/functions/valid/where_multiline.ku");
+    let tree = cst::parse(&input).output.unwrap();
+    let proto = tree
+        .postorder()
+        .find(|n| n.kind() == Kind::Prototype)
+        .unwrap();
+    let clause = proto.children().next_back().unwrap();
+    assert_eq!(clause.kind(), Kind::WhereClause);
+    assert_eq!(clause.span().end, proto.span().end);
+    assert_eq!(
+        clause.text(),
+        &input[input.find("where").unwrap()..input.rfind(',').unwrap() + 1]
+    );
+    assert_eq!(clause.children().len(), 6);
+    for item in clause.children() {
+        assert!(matches!(item.kind(), Kind::DimConstraint(_)));
+        assert_eq!(item.children().len(), 2);
+    }
+    assert_lossless(
+        "where with CRLF",
+        &input.replace("\r\n", "\n").replace('\n', "\r\n"),
+    );
+}

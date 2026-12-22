@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_return_generic.ku
+---
+[Error] 26..31: Expected '>' after generic arguments

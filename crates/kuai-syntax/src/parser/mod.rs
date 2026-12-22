@@ -236,6 +236,7 @@ impl Grammar<'_> {
                         Token::RParen,
                         Token::LBrace,
                         Token::Arrow,
+                        Token::KwWhere,
                     ]);
                     self.complete(param, K::Error);
                 }
@@ -501,6 +502,9 @@ impl Grammar<'_> {
         self.parse_param_list();
         if self.eat(Token::Arrow) {
             self.parse_type_expr();
+        }
+        if self.check(Token::KwWhere) {
+            self.parse_where_clause();
         }
         self.complete(proto, K::Prototype);
     }

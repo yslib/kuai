@@ -1,0 +1,5 @@
+func good(x: f32[N]) -> f32[N+1] where N > 0;
+func unknown(x: f32[N]) -> f32[M] where M > N;
+func inverse(x: f32[2*N]) -> f32[N] where N > 0;
+func explicit<N: Dim>(x: f32[2*N]) -> f32[N] where N > 0;
+@intrinsic("foo") func constrain(x: T[..F,N]) where N % 0 == 0, N % 0 == 0,;

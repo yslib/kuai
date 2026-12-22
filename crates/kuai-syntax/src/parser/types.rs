@@ -1,5 +1,5 @@
-//! Types own their delimiters. Only an extent slot enters the restricted
-//! dimension Pratt parser. Neither a frame nor a splice is a value expression.
+//! Axis extents and both sides of a signature constraint share a restricted
+//! arithmetic parser. A comparison belongs to the enclosing constraint.
 use super::*;
 
 impl Grammar<'_> {
@@ -35,7 +35,7 @@ impl Grammar<'_> {
         }
         while self.current_token.is_some() && !self.check(Token::Gt) {
             if self.parse_type_expr() == K::Error {
-                self.synchronize_until(&[Token::Comma, Token::Gt, Token::LBrace]);
+                self.synchronize_until(&[Token::Comma, Token::Gt, Token::LBrace, Token::KwWhere]);
             }
             if !self.eat_type_comma() {
                 break;
@@ -148,6 +148,7 @@ impl Grammar<'_> {
             Token::Assign,
             Token::Arrow,
             Token::LBrace,
+            Token::KwWhere,
         ]);
         self.eat(Token::RParen);
     }
@@ -187,7 +188,12 @@ impl Grammar<'_> {
             if matches!(
                 self.current_token,
                 None | Some(
-                    Token::Assign | Token::Arrow | Token::RParen | Token::LBrace | Token::SemiColon
+                    Token::Assign
+                        | Token::Arrow
+                        | Token::RParen
+                        | Token::LBrace
+                        | Token::SemiColon
+                        | Token::KwWhere
                 )
             ) || (self.check(Token::Gt) && !self.dimension_comparison())
             {
@@ -236,6 +242,8 @@ impl Grammar<'_> {
             Token::Gt,
             Token::Assign,
             Token::Arrow,
+            Token::LBrace,
+            Token::KwWhere,
         ]);
     }
 
@@ -256,11 +264,108 @@ impl Grammar<'_> {
             self.advance();
             return K::Hole;
         }
-        if self.parse_dim_expr(0) == K::Error {
+        let before = self.diagnostics.len();
+        let kind = self.parse_dim_expr(0);
+        if self.diagnostics.len() != before {
+            self.recover_dimension();
+        }
+        if kind == K::Error {
             K::Error
         } else {
             K::Extent
         }
+    }
+
+    pub(super) fn parse_where_clause(&mut self) {
+        let clause = self.mark();
+        self.advance();
+        if self.at_where_end() {
+            self.report_error("Expected a dimension constraint after 'where'");
+        }
+        while !self.at_where_end() {
+            let item = self.mark();
+            let kind = self.parse_dim_constraint();
+            if kind == K::Error {
+                self.recover_constraint();
+            }
+            self.complete(item, kind);
+            if !self.eat(Token::Comma) && !self.check(Token::KwWhere) {
+                break;
+            }
+        }
+        self.complete(clause, K::WhereClause);
+    }
+
+    // A comma in a rejected call or index is not a list separator. Even an
+    // unclosed operand must leave the body or next declaration untouched.
+    fn recover_constraint(&mut self) {
+        let mut depth = 0;
+        while !self.at_where_end() && !self.check(Token::KwWhere) {
+            match self.current_token {
+                Some(Token::Comma) if depth == 0 => break,
+                Some(Token::LParen | Token::LBracket) => depth += 1,
+                Some(Token::RParen | Token::RBracket) if depth > 0 => depth -= 1,
+                _ => {}
+            }
+            self.advance();
+        }
+    }
+
+    fn at_where_end(&self) -> bool {
+        matches!(
+            self.current_token,
+            None | Some(
+                Token::LBrace
+                    | Token::SemiColon
+                    | Token::RBrace
+                    | Token::KwFunc
+                    | Token::KwStruct
+                    | Token::KwEnv
+                    | Token::KwLet
+                    | Token::KwDim
+                    | Token::At
+            )
+        )
+    }
+
+    fn parse_dim_constraint(&mut self) -> K {
+        if self.check(Token::KwWhere) {
+            self.report_error("A function can have only one 'where' clause");
+            self.advance();
+            return K::Error;
+        }
+        if self.check(Token::Comma) {
+            self.report_error("Expected a dimension constraint before ','");
+            return K::Error;
+        }
+        let before = self.diagnostics.len();
+        self.parse_dim_expr(0);
+        let Some(op) = self.current_token.and_then(operators::dim_compare) else {
+            if self.diagnostics.len() == before {
+                self.report_error("Expected a comparison operator in dimension constraint");
+            }
+            return K::Error;
+        };
+        self.advance();
+        self.parse_dim_expr(0);
+        if self.diagnostics.len() != before {
+            return K::Error;
+        }
+        if self.at_where_end() || self.check(Token::Comma) || self.check(Token::KwWhere) {
+            return K::DimConstraint(op);
+        }
+        if self
+            .current_token
+            .and_then(operators::dim_compare)
+            .is_some()
+        {
+            self.report_error("Chained comparisons are not allowed in dimension constraints");
+        } else if self.check(Token::Arrow) {
+            self.report_error("The return type must precede 'where'");
+        } else {
+            self.report_error("Expected ',' or the end of the 'where' clause");
+        }
+        K::Error
     }
 
     fn parse_dim_expr(&mut self, min_bp: u8) -> K {
@@ -299,7 +404,7 @@ impl Grammar<'_> {
                 self.report_error(
                     "Expected integer, dimension name or parenthesized dimension expression",
                 );
-                self.recover_dimension();
+                // Leave the delimiter (including a comparison) for the caller.
                 self.complete(start, K::Error);
                 return K::Error;
             }

@@ -154,3 +154,117 @@ fn invalid_coordinates_preserve_the_following_declaration() {
         });
     }
 }
+
+#[test]
+fn where_constraints_preserve_source_order_and_dimension_precedence() {
+    use syntax::ast::{DimBinaryOp, DimCompareOp::*, DimConstraint, DimExpr, StmtImpl};
+
+    let source = kuai_test::read_case("syntax/functions/valid/where_multiline.ku");
+    let module = Parser::new(&source, &mut Interner::new())
+        .parse()
+        .output
+        .unwrap();
+    let StmtImpl::Function(f) = &module.stmts[0].stmt else {
+        panic!("expected function")
+    };
+    let proto = &f.proto;
+    let clause = proto.where_clause.as_ref().unwrap();
+    assert_eq!(
+        &source[proto.return_type.as_ref().unwrap().span().clone()],
+        "f32[N % 16]"
+    );
+    assert_eq!(
+        clause.span,
+        source.find("where").unwrap()..source.rfind(',').unwrap() + 1
+    );
+    assert_eq!(proto.span, source.find("tile").unwrap()..clause.span.end);
+    let items: Vec<_> = clause
+        .constraints
+        .iter()
+        .map(|item| {
+            let DimConstraint::Compare { op, span, .. } = item else {
+                panic!("expected comparison")
+            };
+            (*op, &source[span.clone()])
+        })
+        .collect();
+    assert_eq!(
+        items,
+        [
+            (Le, "(N+1)*2 <= M"),
+            (Eq, "N / 2 % 4 == K + 1"),
+            (Lt, "0 < N"),
+            (Ne, "M != 0"),
+            (Ge, "N >= K"),
+            (Gt, "N > 0"),
+        ]
+    );
+    let DimConstraint::Compare {
+        left:
+            DimExpr::Binary {
+                left,
+                op: DimBinaryOp::Rem,
+                ..
+            },
+        right: DimExpr::Binary {
+            op: DimBinaryOp::Add,
+            ..
+        },
+        ..
+    } = &clause.constraints[1]
+    else {
+        panic!("expected remainder and sum")
+    };
+    assert!(matches!(
+        **left,
+        DimExpr::Binary {
+            op: DimBinaryOp::Div,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_where_clause_is_independent_of_the_return_type() {
+    use syntax::ast::StmtImpl;
+
+    for (case, has_clause) in [("declarations", false), ("where_no_return", true)] {
+        let source = kuai_test::read_case(format!("syntax/functions/valid/{case}.ku"));
+        let module = Parser::new(&source, &mut Interner::new())
+            .parse()
+            .output
+            .unwrap();
+        let StmtImpl::Function(f) = &module.stmts[0].stmt else {
+            panic!("expected function")
+        };
+        assert!(f.proto.return_type.is_none());
+        assert_eq!(f.proto.where_clause.is_some(), has_clause);
+    }
+}
+
+#[test]
+fn where_errors_preserve_the_following_function() {
+    use syntax::ast::StmtImpl;
+
+    kuai_test::cases("syntax/functions/invalid", |path| {
+        let source = kuai_test::read_case(path);
+        let Some(start) = source.find("func survived()") else {
+            return;
+        };
+        let module = Parser::new(&source, &mut Interner::new())
+            .parse()
+            .output
+            .unwrap();
+        let stmt = module.stmts.last().unwrap();
+        let StmtImpl::Function(f) = &stmt.stmt else {
+            panic!("{}: lost next function", path.display())
+        };
+        assert_eq!(
+            stmt.span,
+            start..source.trim_end().len(),
+            "{}",
+            path.display()
+        );
+        assert_eq!(&source[f.proto.span.clone()], "survived()");
+    });
+}

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_return_missing.ku
+---
+[Error] 12..17: Expected type expression

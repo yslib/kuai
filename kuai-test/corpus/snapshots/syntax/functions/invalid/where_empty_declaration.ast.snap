@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_empty_declaration.ku
+---
+(<func> (<proto> f () (<where> [])))
+(<func> (<proto> survived ()) (<block>))

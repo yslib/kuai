@@ -1,0 +1,9 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_operands.ku
+---
+[Error] 16..17: Expected a comparison operator in dimension constraint
+[Error] 26..27: Expected a comparison operator in dimension constraint
+[Error] 39..40: Expected integer, dimension name or parenthesized dimension expression
+[Error] 48..52: Expected integer, dimension name or parenthesized dimension expression
+[Error] 59..62: Expected integer, dimension name or parenthesized dimension expression

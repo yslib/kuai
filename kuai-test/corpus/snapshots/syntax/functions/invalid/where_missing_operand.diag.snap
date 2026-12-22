@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_operand.ku
+---
+[Error] 19..20: Expected integer, dimension name or parenthesized dimension expression

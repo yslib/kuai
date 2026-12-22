@@ -182,12 +182,17 @@ impl Lower<'_> {
                 span: param.span(),
             })
             .collect();
-        let return_type = children.next().map(|n| self.ty(n));
+        let mut children = children.peekable();
+        let return_type = children
+            .next_if(|n| n.kind() != K::WhereClause)
+            .map(|n| self.ty(n));
+        let where_clause = children.next().map(|n| self.where_clause(n));
         FuncProto {
             name,
             generics,
             params,
             return_type,
+            where_clause,
             span: node.span(),
         }
     }

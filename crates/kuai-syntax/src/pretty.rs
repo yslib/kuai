@@ -376,7 +376,7 @@ impl Pretty for DimExpr {
             DimExpr::Name(name) => name.to_doc(alloc, ctx),
             DimExpr::Binary { left, op, right } => alloc
                 .text("(")
-                .append(op.binary().to_doc(alloc, ctx))
+                .append(alloc.text(op.pretty_label()))
                 .append(alloc.space())
                 .append(
                     left.to_doc(alloc, ctx)
@@ -548,6 +548,26 @@ impl Pretty for Block {
     }
 }
 
+impl Pretty for DimConstraint {
+    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
+    where
+        D: DocAllocator<'a>,
+        D::Doc: Clone,
+    {
+        match self {
+            Self::Compare {
+                left, op, right, ..
+            } => left
+                .to_doc(alloc, ctx)
+                .append(alloc.space())
+                .append(alloc.text(op.symbol()))
+                .append(alloc.space())
+                .append(right.to_doc(alloc, ctx)),
+            Self::Error(_) => alloc.text("<error>"),
+        }
+    }
+}
+
 impl Pretty for FuncProto {
     fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
     where
@@ -568,6 +588,15 @@ impl Pretty for FuncProto {
             doc = doc
                 .append(alloc.text(" -> "))
                 .append(ret.to_doc(alloc, ctx));
+        }
+        if let Some(clause) = &self.where_clause {
+            doc = doc.append(wrap_list(
+                alloc,
+                ctx,
+                " (<where> [",
+                &clause.constraints,
+                "])",
+            ));
         }
         doc.append(alloc.text(")")).group()
     }

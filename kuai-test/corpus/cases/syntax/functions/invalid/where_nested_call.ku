@@ -1,0 +1,2 @@
+func f() where N == size(x, y), K != 0;
+func survived() {}

@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_return_axes.ku
+---
+[Error] 18..23: Expected ']' at end of shape expression

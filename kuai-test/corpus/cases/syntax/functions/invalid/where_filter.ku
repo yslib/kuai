@@ -1,0 +1,2 @@
+let v = [x | x in xs, where N > 0];
+func survived() {}

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/where_grouped.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [N, M]))) -> (<tensor> <f32> [N]) (<where> [(<*> (<+> N,
+(<i64> 1)), (<i64> 2)) <= M, N < M])))

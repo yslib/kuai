@@ -1,0 +1,2 @@
+func f() where N > 0 K >= 1, M == 1;
+func survived() {}

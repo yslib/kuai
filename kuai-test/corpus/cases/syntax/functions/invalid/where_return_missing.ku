@@ -1,0 +1,2 @@
+func f() -> where N != 0;
+func survived() {}

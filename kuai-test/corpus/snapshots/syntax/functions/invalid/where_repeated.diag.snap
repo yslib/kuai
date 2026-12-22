@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_repeated.ku
+---
+[Error] 30..35: A function can have only one 'where' clause

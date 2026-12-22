@@ -20,7 +20,12 @@ simple_stmt ::= dim_decl_stmt | var_decl_stmt | break_stmt | continue_stmt
               | return_stmt | assign_or_expr_stmt;
 
 func_decl  ::= attribute_list KW_FUNC func_proto (block | SEMI_COLON);
-func_proto ::= IDENTIFIER generic_param_list? param_list (ARROW type_expr)?;
+func_proto ::= IDENTIFIER generic_param_list? param_list (ARROW type_expr)? where_clause?;
+
+where_clause   ::= KW_WHERE dim_constraint (COMMA dim_constraint)* COMMA?;
+dim_constraint ::= dim_expr dim_compare_op dim_expr;
+dim_compare_op ::= EQ | NE | LT | LE | GT | GE;
+
 param_list ::= LPAREN (param (COMMA param)* COMMA?)? RPAREN;
 param      ::= IDENTIFIER COLON type_expr;
 
@@ -60,7 +65,7 @@ axes           ::= LBRACKET (axis (COMMA axis)* COMMA?)? RBRACKET;
 axis           ::= (DOUBLE_DOT DIM_NAME) | "_" | dim_expr;
 
 dim_expr     ::= dim_term ((PLUS | MINUS) dim_term)*;
-dim_term     ::= dim_atom ((STAR | SLASH) dim_atom)*;
+dim_term     ::= dim_atom ((STAR | SLASH | PERCENT) dim_atom)*;
 dim_atom     ::= INTEGER_LITERAL | DIM_NAME | (LPAREN dim_expr RPAREN);
 
 expr             ::= conditional_expr;
@@ -112,6 +117,7 @@ pattern          ::= IDENTIFIER
 generator_source ::= expr (DOUBLE_DOT expr (KW_STEP expr)?)?;
 
 KW_FUNC     ::= "func";
+KW_WHERE    ::= "where";
 KW_STRUCT   ::= "struct";
 KW_ENV      ::= "env";
 KW_RETURN   ::= "return";
@@ -164,6 +170,7 @@ PLUS  ::= "+";
 MINUS ::= "-";
 STAR  ::= "*";
 SLASH ::= "/";
+PERCENT ::= "%";
 EQ    ::= "==";
 NE    ::= "!=";
 LT    ::= "<";

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_item.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [N]))) (<where> [N > (<i64> 0), <error>, N < (<i64> 5)])) (<block>))
+(<func> (<proto> survived ()) (<block>))

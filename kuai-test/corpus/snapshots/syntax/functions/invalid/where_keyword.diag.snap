@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_keyword.ku
+---
+[Error] 4..9: Expected identifier, got Some(KwWhere)
+[Error] 4..9: Expected ';' at end of let statement

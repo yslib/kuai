@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_leading_comma.ku
+---
+[Error] 24..25: Expected a dimension constraint before ','

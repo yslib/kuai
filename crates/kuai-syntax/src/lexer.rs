@@ -29,6 +29,9 @@ operator_table!(define_tokens, {
     #[token("func")]
     KwFunc,
 
+    #[token("where")]
+    KwWhere,
+
     #[token("struct")]
     KwStruct,
 

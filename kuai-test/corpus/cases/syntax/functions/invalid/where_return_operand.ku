@@ -1,0 +1,2 @@
+func f() -> f32[N+ where N >= 0 { use(x); }
+func survived() {}

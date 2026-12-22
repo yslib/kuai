@@ -4,7 +4,7 @@
 //! Consequently a parent owns the trivia between its children. No trivia
 //! needs to be reassigned when a Pratt continuation wraps a completed lhs.
 
-use crate::ast::{BinaryOp, DimBinaryOp, Module, Span};
+use crate::ast::{BinaryOp, DimBinaryOp, DimCompareOp, Module, Span};
 use crate::diagnostic::CompileResult;
 use crate::lexer::Token;
 use crate::name::Interner;
@@ -25,6 +25,8 @@ pub enum Kind {
     Statement,
     Function,
     Prototype,
+    WhereClause,
+    DimConstraint(DimCompareOp),
     Parameters,
     Parameter,
     Struct,

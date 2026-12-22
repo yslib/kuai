@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_axis_compare.ku
+---
+[Error] 15..16: Expected ',' or ']' after dimension expression

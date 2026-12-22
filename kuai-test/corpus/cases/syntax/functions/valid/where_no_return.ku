@@ -1,0 +1,1 @@
+func f(x: f32[N], y: f32[M]) where N >= M, M != 0 {}

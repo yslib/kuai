@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_rhs.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [N]))) (<where> [<error>])) (<block>))
+(<func> (<proto> survived ()) (<block>))

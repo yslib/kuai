@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_misplaced_return.ku
+---
+[Error] 30..32: The return type must precede 'where'

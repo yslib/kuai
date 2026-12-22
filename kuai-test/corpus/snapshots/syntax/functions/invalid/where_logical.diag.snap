@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_logical.ku
+---
+[Error] 21..24: Expected ',' or the end of the 'where' clause

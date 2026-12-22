@@ -1,0 +1,2 @@
+func f() where >= 1, N < 5;
+func survived() {}

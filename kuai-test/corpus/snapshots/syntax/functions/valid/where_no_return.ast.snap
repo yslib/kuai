@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/where_no_return.ku
+---
+(<func> (<proto> f ((<param> x: (<tensor> <f32> [N])), (<param> y: (<tensor> <f32> [M]))) (<where> [N >= M, M != (<i64> 0)])) (<block>))

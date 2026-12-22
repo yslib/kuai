@@ -1,0 +1,5 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_compare.ku
+---
+[Error] 26..27: Expected a comparison operator in dimension constraint

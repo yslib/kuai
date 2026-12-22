@@ -1,0 +1,2 @@
+func f() where N + > 1, K == 4 { use(K); }
+func survived() {}

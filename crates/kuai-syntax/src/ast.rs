@@ -1,5 +1,5 @@
 use crate::name::NameId;
-pub use crate::operators::{BinaryOp, DimBinaryOp};
+pub use crate::operators::{BinaryOp, DimBinaryOp, DimCompareOp};
 
 pub type Span = std::ops::Range<usize>;
 pub const ERROR_IDENT_NAME: &str = "<error_ident>";
@@ -279,7 +279,25 @@ pub struct FuncProto {
     pub generics: Vec<GenericParam>,
     pub params: Vec<Param>,
     pub return_type: Option<TypeExpr>,
+    pub where_clause: Option<WhereClause>,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WhereClause {
+    pub constraints: Vec<DimConstraint>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DimConstraint {
+    Compare {
+        left: DimExpr,
+        op: DimCompareOp,
+        right: DimExpr,
+        span: Span,
+    },
+    Error(Span),
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_operands.ku
+---
+(<func> (<proto> f () (<where> [<error>, <error>, <error>, <error>, <error>, K == (<i64> 4)])))
+(<func> (<proto> survived ()) (<block>))

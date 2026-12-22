@@ -1,0 +1,2 @@
+func f(x: f32[N]) where N = 1;
+func survived() {}

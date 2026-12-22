@@ -93,6 +93,25 @@ impl Lower<'_> {
         }
     }
 
+    pub(super) fn where_clause(&mut self, node: Node<'_>) -> WhereClause {
+        let constraints = node
+            .children()
+            .map(|item| match item.kind() {
+                K::DimConstraint(op) => DimConstraint::Compare {
+                    left: self.dim(item.child(0)),
+                    op,
+                    right: self.dim(item.child(1)),
+                    span: item.span(),
+                },
+                _ => DimConstraint::Error(item.span()),
+            })
+            .collect();
+        WhereClause {
+            constraints,
+            span: node.span(),
+        }
+    }
+
     fn dim(&mut self, node: Node<'_>) -> DimExpr {
         match node.kind() {
             K::DimInt => DimExpr::Int(node.text().parse().expect("validated extent")),
