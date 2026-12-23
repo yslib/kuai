@@ -3,5 +3,5 @@ source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_value_rem.ku
 ---
 (module
-  (error stmt)
+  (let x (% 5 (error expr)))
   (func survived (params) (block)))

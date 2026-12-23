@@ -69,6 +69,7 @@ pub enum Kind {
     Unit,
     Literal,
     Negate,
+    Not,
     Binary(BinaryOp),
     Conditional,
     Member,

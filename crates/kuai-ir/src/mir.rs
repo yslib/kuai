@@ -150,6 +150,11 @@ impl<'a> Builder<'a> {
         self.emit(Operation::Negate { dst, src });
         dst
     }
+    pub fn not(&mut self, src: RegisterId) -> RegisterId {
+        let dst = self.register();
+        self.emit(Operation::Not { dst, src });
+        dst
+    }
     pub fn call(&mut self, function: FunctionId, args: &[RegisterId]) -> RegisterId {
         let dst = self.register();
         self.emit(Operation::Call {

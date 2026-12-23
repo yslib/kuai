@@ -89,6 +89,7 @@ pub enum Expression {
     Local(LocalId),
     Global(GlobalId),
     Negate(ExprId),
+    Not(ExprId),
     Binary {
         op: BinaryOp,
         left: ExprId,
@@ -173,6 +174,9 @@ impl<'a> Builder<'a> {
     }
     pub fn negate(&mut self, value: ExprId) -> ExprId {
         self.program.expressions.push(Expression::Negate(value))
+    }
+    pub fn not(&mut self, value: ExprId) -> ExprId {
+        self.program.expressions.push(Expression::Not(value))
     }
     pub fn binary(&mut self, op: BinaryOp, left: ExprId, right: ExprId) -> ExprId {
         self.program

@@ -365,6 +365,7 @@ pub enum Expr {
     Literal(Literal),
     Variable(Ident),
     Negate(Box<Expr>),
+    Not(Box<Expr>),
 
     // Binary operation: a + b
     Binary {

@@ -107,9 +107,16 @@ impl Grammar<'_> {
         if let Some((op, right_bp)) = self.current_token.as_ref().and_then(operators::prefix) {
             self.advance();
             match op {
+                Prefix::Not => {
+                    self.parse_expr_bp(right_bp);
+                    self.complete(mark, K::Not);
+                }
                 Prefix::Negate => {
                     // The magnitude of i64::MIN is valid only here.
-                    if self.check(Token::IntegerLiteral) && self.text() == "9223372036854775808" {
+                    if self.check(Token::IntegerLiteral)
+                        && self.text() == "9223372036854775808"
+                        && self.peek() != Some(Token::Power)
+                    {
                         let literal = self.mark();
                         self.advance();
                         self.complete(literal, K::Literal);

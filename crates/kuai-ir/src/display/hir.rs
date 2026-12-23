@@ -49,6 +49,7 @@ impl Display for Expression {
             Self::Global(id) => write!(f, "global ${}", id.index()),
             Self::TensorLiteral(id) => write!(f, "tensor #{}", id.index()),
             Self::Negate(value) => write!(f, "neg {value}"),
+            Self::Not(value) => write!(f, "not {value}"),
             Self::Binary { op, left, right } => write!(f, "{op} {left}, {right}"),
             Self::Call { function, args } => {
                 write!(f, "call @{}", function.index())?;

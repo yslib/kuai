@@ -1,0 +1,16 @@
+@intrinsic("print") func print(value: Any);
+print(17 % 5);
+print(2 ** 3 ** 2);
+print(-2 ** 2);
+print((-2) ** 2);
+print(2.0 ** -2);
+print(!false);
+print(true && false);
+print(false || true && !true);
+print(false && 1 / 0 == 0);
+print(true || 1 % 0 == 0);
+for i in 0..5 {
+    if i % 2 == 0 && (i == 2 || i == 4) {
+        print(i);
+    }
+}

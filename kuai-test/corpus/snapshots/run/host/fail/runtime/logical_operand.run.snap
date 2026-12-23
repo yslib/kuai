@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/host/fail/runtime/logical_operand.ku
+---
+exit: 1
+stdout: ""
+stderr: "Error: runtime error at pc 4: type error: logical operation requires booleans\n    Diagnostic severity: error\n\n"

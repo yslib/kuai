@@ -71,14 +71,46 @@ impl Lowerer<'_, '_> {
                 let operand = self.expression_inner(*operand, values);
                 self.builder.negate(operand)
             }
+            hir::Expression::Not(operand) => {
+                let operand = self.expression_inner(*operand, values);
+                self.builder.not(operand)
+            }
             hir::Expression::Binary { op, left, right } => {
                 let left = self.expression_inner(*left, values);
-                let right = self.expression_inner(*right, values);
-                self.builder.binary(*op, left, right)
+                if matches!(op, BinaryOp::And | BinaryOp::Or) {
+                    self.short_circuit(*op, left, *right)
+                } else {
+                    let right = self.expression_inner(*right, values);
+                    self.builder.binary(*op, left, right)
+                }
             }
         };
         values.insert(id, value);
         value
+    }
+
+    fn short_circuit(
+        &mut self,
+        op: BinaryOp,
+        left: mir::RegisterId,
+        right: hir::ExprId,
+    ) -> mir::RegisterId {
+        let result = self.builder.copy(left);
+        let rhs = self.builder.block();
+        let join = self.builder.block();
+        if op == BinaryOp::And {
+            self.builder.branch(left, rhs, join);
+        } else {
+            self.builder.branch(left, join, rhs);
+        }
+        self.builder.switch_to(rhs);
+        // Values computed only on this path cannot be reused after the join.
+        let right = self.expression(right);
+        let value = self.builder.binary(op, left, right);
+        self.builder.assign(result, value);
+        self.builder.jump(join);
+        self.builder.switch_to(join);
+        result
     }
 
     fn statements(&mut self, block: hir::BlockId) {

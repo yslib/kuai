@@ -31,6 +31,7 @@ impl<R: Display> Display for Operation<R> {
             }
             Self::Copy { dst, src } => write!(f, "%{dst} = copy %{src}"),
             Self::Negate { dst, src } => write!(f, "%{dst} = neg %{src}"),
+            Self::Not { dst, src } => write!(f, "%{dst} = not %{src}"),
             Self::Binary {
                 dst,
                 op,

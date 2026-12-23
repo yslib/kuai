@@ -1,0 +1,24 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/control_flow/logical.ku
+---
+hir locals=1 body=b0
+expressions:
+  e0 = const 7
+  e1 = local l0
+  e2 = const 2
+  e3 = mod e1, e2
+  e4 = const 0
+  e5 = eq e3, e4
+  e6 = not e5
+  e7 = local l0
+  e8 = const 2
+  e9 = pow e7, e8
+  e10 = const 16.0
+  e11 = gt e9, e10
+  e12 = and e6, e11
+  e13 = const false
+  e14 = or e12, e13
+b0:
+  l0 = e0
+  return e14

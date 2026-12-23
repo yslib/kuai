@@ -8,6 +8,8 @@ macro_rules! operator_table {
         $emit! {
             $($context)?
             KwIf        "if" { ternary Conditional(Conditional, Right); }
+            Or          "||" { infix(LogicalOr, Left) value Or; }
+            And         "&&" { infix(LogicalAnd, Left) value And; }
             Eq          "==" { infix(Equality, Left) value Equal compare Eq; }
             Ne          "!=" { infix(Equality, Left) value NotEqual compare Ne; }
             Lt          "<"  { infix(Comparison, Left) value Less compare Lt; }
@@ -18,7 +20,9 @@ macro_rules! operator_table {
             Minus       "-"  { prefix Negate(Prefix); infix(Sum, Left) value Minus dim Sub; }
             Star        "*"  { infix(Product, Left) value Star dim Mul; }
             Slash       "/"  { infix(Product, Left) value Slash dim Div; }
-            Percent     "%"  { infix(Product, Left) dim Rem; }
+            Percent     "%"  { infix(Product, Left) value Percent dim Rem; }
+            Bang        "!"  { prefix Not(Prefix); }
+            Power       "**" { infix(Power, Right) value Power; }
             Dot         "."  { postfix Member(Postfix); }
             DoubleColon "::" { postfix Qualified(Postfix); }
             LParen      "("  { postfix Call(Postfix); }
@@ -33,11 +37,14 @@ pub(crate) use operator_table;
 #[derive(Clone, Copy)]
 enum Precedence {
     Conditional = 1,
+    LogicalOr,
+    LogicalAnd,
     Equality,
     Comparison,
     Sum,
     Product,
     Prefix,
+    Power,
     Postfix,
 }
 
@@ -61,6 +68,7 @@ impl Associativity {
 
 pub(crate) enum Prefix {
     Negate,
+    Not,
 }
 
 pub(crate) enum Tail {

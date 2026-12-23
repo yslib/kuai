@@ -173,6 +173,12 @@ fn execute_operation(
                 binary::execute(*op, left, right, builtins).map_err(|cause| error(pc, cause))?;
             write(registers, *dst, value, pc)
         }
+        Operation::Not { dst, src } => {
+            let Value::Bool(value) = read(registers, *src, pc)? else {
+                return Err(error(pc, "type error: '!' requires a boolean"));
+            };
+            write(registers, *dst, Value::Bool(!value), pc)
+        }
         Operation::Negate { dst, src } => {
             let value = match read(registers, *src, pc)? {
                 Value::Int(value) => Value::Int(

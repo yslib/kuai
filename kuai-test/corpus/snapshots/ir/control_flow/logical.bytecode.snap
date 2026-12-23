@@ -1,0 +1,30 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/ir/control_flow/logical.ku
+---
+bytecode registers=18
+0000: %1 = const 7
+0001: %0 = copy %1
+0002: %2 = copy %0
+0003: %3 = const 2
+0004: %4 = mod %2, %3
+0005: %5 = const 0
+0006: %6 = eq %4, %5
+0007: %7 = not %6
+0008: %8 = copy %7
+0009: branch %7, 0010, 0018
+0010: %9 = copy %0
+0011: %10 = const 2
+0012: %11 = pow %9, %10
+0013: %12 = const 16.0
+0014: %13 = gt %11, %12
+0015: %14 = and %7, %13
+0016: %8 = copy %14
+0017: jump 0018
+0018: %15 = copy %8
+0019: branch %8, 0024, 0020
+0020: %16 = const false
+0021: %17 = or %8, %16
+0022: %15 = copy %17
+0023: jump 0024
+0024: return %15

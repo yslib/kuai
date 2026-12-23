@@ -417,12 +417,20 @@ impl Lowerer<'_, '_> {
                 let value = self.expression(value, span)?;
                 self.builder.negate(value)
             }
+            ast::Expr::Not(value) => {
+                let value = self.expression(value, span)?;
+                self.builder.not(value)
+            }
             ast::Expr::Binary { left, op, right } => {
                 let op = match op {
                     ast::BinaryOp::Plus => BinaryOp::Add,
                     ast::BinaryOp::Minus => BinaryOp::Subtract,
                     ast::BinaryOp::Star => BinaryOp::Multiply,
                     ast::BinaryOp::Slash => BinaryOp::Divide,
+                    ast::BinaryOp::Percent => BinaryOp::Remainder,
+                    ast::BinaryOp::Power => BinaryOp::Power,
+                    ast::BinaryOp::And => BinaryOp::And,
+                    ast::BinaryOp::Or => BinaryOp::Or,
                     ast::BinaryOp::Equal => BinaryOp::Equal,
                     ast::BinaryOp::NotEqual => BinaryOp::NotEqual,
                     ast::BinaryOp::Less => BinaryOp::Less,

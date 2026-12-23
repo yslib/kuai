@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_value_rem.ku
 ---
-[Error] 10..11: Expected ';' at end of let statement
+[Error] 12..13: Unexpected token in expression: Some(SemiColon)

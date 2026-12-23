@@ -1,0 +1,16 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/value_operators.ku
+---
+(module
+  (let x (% 5 2))
+  (semi (+ a (* (% b c) d)))
+  (semi (- (** 2 (** 3 2))))
+  (semi (** -2 -3))
+  (semi (|| (! (index (call f x) i)) (&& (!= a b) (! (! c)))))
+  (semi (if-expr (&& (== (% x 2) 0) (! skip)) a b))
+  (tail
+    (comprehension
+      (** i 2)
+      (in i (range 0 n))
+      (filter (|| (== (% i 2) 0) (== i 1))))))

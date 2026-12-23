@@ -70,6 +70,7 @@ impl Lower<'_> {
                     _ => unreachable!("literal token"),
                 })
             }
+            K::Not => Expr::Not(Box::new(self.expr(node.child(0)))),
             K::Negate => {
                 let value = node.child(0);
                 if value.kind() == K::Literal && value.text() == "9223372036854775808" {

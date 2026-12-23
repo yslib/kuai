@@ -151,6 +151,7 @@ impl<'a> Printer<'a> {
             Expr::Literal(literal) => self.literal(literal),
             Expr::Variable(name) => self.ident(name),
             Expr::Negate(e) => self.form("-", [self.expr(e)]),
+            Expr::Not(e) => self.form("!", [self.expr(e)]),
             Expr::Binary { left, op, right } => {
                 self.form(op.symbol(), [self.expr(left), self.expr(right)])
             }

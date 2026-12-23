@@ -10,10 +10,24 @@ pub(crate) fn execute(
     right: &Value,
     builtins: Option<&mut Builtins<'_>>,
 ) -> Result<Value, String> {
+    if op == BinaryOp::Power {
+        return power(left, right, builtins);
+    }
+    if op == BinaryOp::Remainder && !matches!((left, right), (Value::Int(_), Value::Int(_))) {
+        return Err("type error: '%' requires integers".into());
+    }
+    let logical = matches!(op, BinaryOp::And | BinaryOp::Or);
+    if logical && !matches!((left, right), (Value::Bool(_), Value::Bool(_))) {
+        return Err("type error: logical operation requires booleans".into());
+    }
     let equality = matches!(op, BinaryOp::Equal | BinaryOp::NotEqual);
     let arithmetic = matches!(
         op,
-        BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide
+        BinaryOp::Add
+            | BinaryOp::Subtract
+            | BinaryOp::Multiply
+            | BinaryOp::Divide
+            | BinaryOp::Remainder
     );
     if std::mem::discriminant(left) != std::mem::discriminant(right) {
         return Err(type_error(equality));
@@ -78,17 +92,43 @@ pub(crate) fn execute(
                 _ => Value::Bool(compare(op, *left, *right)),
             })
         }
-        (Value::Bool(left), Value::Bool(right)) if equality => {
+        (Value::Bool(left), Value::Bool(right)) if equality || logical => {
             if let Some(builtins) = builtins {
                 let result = builtins.call_binary(op, (*left).into(), (*right).into())?;
                 decode(symbol(op), result, PrimitiveType::Boolean)
             } else {
-                Ok(Value::Bool(compare(op, *left, *right)))
+                Ok(Value::Bool(match op {
+                    BinaryOp::And => *left && *right,
+                    BinaryOp::Or => *left || *right,
+                    _ => compare(op, *left, *right),
+                }))
             }
         }
         _ if equality => Ok(Value::Bool((left == right) == (op == BinaryOp::Equal))),
         _ => Err(type_error(equality)),
     }
+}
+
+fn power(
+    left: &Value,
+    right: &Value,
+    builtins: Option<&mut Builtins<'_>>,
+) -> Result<Value, String> {
+    // Kurt's pow returns f64 even for integral inputs, including nested powers.
+    let number = |value: &Value| match value {
+        Value::Int(n) => Ok(*n as f64),
+        Value::Float(n) => Ok(*n),
+        _ => Err("type error: '**' requires numbers"),
+    };
+    let (left, right) = (number(left)?, number(right)?);
+    if let Some(builtins) = builtins
+        && left != f64::MIN
+        && right != f64::MIN
+    {
+        let result = builtins.call_binary(BinaryOp::Power, left.into(), right.into())?;
+        return decode(symbol(BinaryOp::Power), result, PrimitiveType::F64);
+    }
+    Ok(Value::Float(left.powf(right)))
 }
 
 fn checked_integer(op: BinaryOp, left: i64, right: i64) -> Result<i64, String> {
@@ -98,6 +138,8 @@ fn checked_integer(op: BinaryOp, left: i64, right: i64) -> Result<i64, String> {
         BinaryOp::Multiply => left.checked_mul(right),
         BinaryOp::Divide if right == 0 => return Err("division by zero".into()),
         BinaryOp::Divide => left.checked_div(right),
+        BinaryOp::Remainder if right == 0 => return Err("remainder by zero".into()),
+        BinaryOp::Remainder => left.checked_rem(right),
         _ => unreachable!("expected an arithmetic operation"),
     }
     .ok_or_else(|| "integer arithmetic overflow".into())

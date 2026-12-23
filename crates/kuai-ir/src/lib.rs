@@ -31,6 +31,10 @@ pub enum BinaryOp {
     Subtract,
     Multiply,
     Divide,
+    Remainder,
+    Power,
+    And,
+    Or,
     Equal,
     NotEqual,
     Less,
@@ -69,6 +73,10 @@ pub enum Operation<Register> {
         right: Register,
     },
     Negate {
+        dst: Register,
+        src: Register,
+    },
+    Not {
         dst: Register,
         src: Register,
     },
@@ -121,6 +129,10 @@ impl<R: Copy> Operation<R> {
                 right: map(*right),
             },
             Self::Negate { dst, src } => Operation::Negate {
+                dst: map(*dst),
+                src: map(*src),
+            },
+            Self::Not { dst, src } => Operation::Not {
                 dst: map(*dst),
                 src: map(*src),
             },

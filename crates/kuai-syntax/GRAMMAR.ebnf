@@ -1,4 +1,4 @@
-module   ::= file_env? top_item*;
+module   ::= file_env? top_item* expr?;
 top_item ::= env_decl | statement;
 file_env ::= AT BANG LBRACKET env_expr (COMMA env_expr)* COMMA? RBRACKET;
 path     ::= IDENTIFIER (DOUBLE_COLON IDENTIFIER)*;
@@ -70,12 +70,13 @@ dim_atom     ::= INTEGER_LITERAL | DIM_NAME | (LPAREN dim_expr RPAREN);
 
 expr             ::= conditional_expr;
 conditional_expr ::= binary_expr (KW_IF binary_expr KW_ELSE conditional_expr)?;
-binary_expr      ::= equality_expr;
+binary_expr      ::= logical_and_expr (OR logical_and_expr)*;
+logical_and_expr ::= equality_expr (AND equality_expr)*;
 equality_expr    ::= comparison_expr ((EQ | NE) comparison_expr)*;
 comparison_expr  ::= term_expr ((LT | LE | GT | GE) term_expr)*;
 term_expr        ::= factor_expr ((PLUS | MINUS) factor_expr)*;
-factor_expr      ::= unary_expr ((STAR | SLASH) unary_expr)*;
-unary_expr       ::= (MINUS unary_expr) | postfix_expr;
+factor_expr      ::= unary_expr ((STAR | SLASH | PERCENT) unary_expr)*;
+unary_expr       ::= ((MINUS | BANG) unary_expr) | (postfix_expr (POWER unary_expr)?);
 
 postfix_expr     ::= primary_expr postfix_op*;
 postfix_op       ::= member_access | call_op | index_op | namespace_access;
@@ -171,6 +172,9 @@ MINUS ::= "-";
 STAR  ::= "*";
 SLASH ::= "/";
 PERCENT ::= "%";
+POWER ::= "**";
+AND   ::= "&&";
+OR    ::= "||";
 EQ    ::= "==";
 NE    ::= "!=";
 LT    ::= "<";

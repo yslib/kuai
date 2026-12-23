@@ -1,0 +1,7 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/run/host/fail/runtime/not_operand.ku
+---
+exit: 1
+stdout: ""
+stderr: "Error: runtime error at pc 1: type error: '!' requires a boolean\n    Diagnostic severity: error\n\n"
