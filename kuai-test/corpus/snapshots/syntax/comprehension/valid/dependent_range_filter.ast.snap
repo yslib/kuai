@@ -2,6 +2,11 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/valid/dependent_range_filter.ku
 ---
-(<comprehension> x | [(<in> i N), (<in> j (<range> (<i64> 0)..(<+> i,
-(<i64> 1)) step (<i64> 2))), (<let> x = (<index> A [i, j])), (<filter> (<>> x,
-(<i64> 0)))])
+(module
+  (semi
+    (comprehension
+      x
+      (in i N)
+      (in j (range 0 (+ i 1) (step 2)))
+      (let x (index A i j))
+      (filter (> x 0)))))

@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/invalid/missing_semicolon.ku
 ---
-<stmt_error>
-(<let> y = (<i64> 20))
+(module
+  (error stmt)
+  (let y 20))

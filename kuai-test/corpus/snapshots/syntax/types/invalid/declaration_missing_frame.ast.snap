@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_missing_frame.ku
 ---
-(<let> x: (<generator_type> <f32> | <error>))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let x (type (generator-type f32 (error frame))))
+  (func next (params) (block)))

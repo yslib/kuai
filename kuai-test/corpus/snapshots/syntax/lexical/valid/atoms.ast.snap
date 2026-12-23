@@ -1,0 +1,10 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/lexical/valid/atoms.ku
+---
+(module
+  (let numbers (tuple 1 1.0 -0.0 -2.5 true false))
+  (let greeting "中文🐾")
+  (let quoted "foo\\\\bar\\\"baz")
+  (let escaped "a\\nb")
+  (let multiline "a\nb"))

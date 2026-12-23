@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_unclosed_generator.ku
 ---
-(<let> x: (<generator_type> <f32> | [M, N]))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let x (type (generator-type f32 (axes M N))))
+  (func next (params) (block)))

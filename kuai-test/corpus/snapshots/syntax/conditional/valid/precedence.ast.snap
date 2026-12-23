@@ -2,10 +2,10 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/conditional/valid/precedence.ku
 ---
-(<conditional> (<+> a, b) if (<>> x, (<i64> 0)) else (<*> c, d))
-(<conditional> (<==> a, b) if (<!=> p, q) else (<==> c, d))
-(<conditional> a if p else (<conditional> b if q else c))
-(<conditional> (<conditional> a if p else b) if q else c)
-(<conditional> a if (<conditional> p if q else r) else b)
-(<negate> (<dot> (<conditional> (<index> (<call> f (x)) [i]) if p
-else y), value))
+(module
+  (semi (if-expr (> x 0) (+ a b) (* c d)))
+  (semi (if-expr (!= p q) (== a b) (== c d)))
+  (semi (if-expr p a (if-expr q b c)))
+  (semi (if-expr q (if-expr p a b) c))
+  (semi (if-expr (if-expr q p r) a b))
+  (semi (- (member (if-expr p (index (call f x) i) y) value))))

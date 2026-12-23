@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/unterminated_declaration.ku
 ---
-(<func> (<proto> unfinished ((<param> x: <i64>))) (<block>))
+(module (func unfinished (params (param x i64)) (block)))

@@ -2,10 +2,10 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/valid/simple_expr.ku
 ---
-(<*> (<+> a, b), (<-> c, d))
-(<set> x = (<dot> obj, field))
-(<set> y = (<+> (<call> (<dot> (<i64> 1), cos) ()),
-(<call> (<dot> (<str> "\"abcd\""), len) ())))
-(<set> a = (<*> (<dot> t, nchw), (<index> b [i, j])))
-(<set> result = (<index> arr [(<i64> 0), (<i64> 1), (<i64> 2)]))
-(<set> x = (<dot> (<index> (<dot> (<dot> a, b), c) [(<i64> 0)]), d))
+(module
+  (semi (* (+ a b) (- c d)))
+  (set x (member obj field))
+  (set y (+ (call (member 1 cos)) (call (member "abcd" len))))
+  (set a (* (member t nchw) (index b i j)))
+  (set result (index arr 0 1 2))
+  (set x (member (index (member (member a b) c) 0) d)))

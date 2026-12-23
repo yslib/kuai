@@ -2,6 +2,14 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/where_generic.ku
 ---
-(<func> [@kernel] (<proto> f <(<generic> N)> ((<param> x: (<tensor> <f32> [N]))) -> (<tensor> <f32> [(</> (<+> N,
-(<i64> 15)), (<i64> 16))]) (<where> [(<%> N,
-(<i64> 16)) == (<i64> 0), N > (<i64> 0)])) (<block>))
+(module
+  (attributed
+    (attrs (attr (path kernel)))
+    (func f
+      (generics N)
+      (params (param x (tensor-type f32 (axes N))))
+      (returns (tensor-type f32 (axes (/ (+ N 15) 16))))
+      (where
+        (== (% N 16) 0)
+        (> N 0))
+      (block))))

@@ -2,7 +2,12 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/swizzle_set.ku
 ---
-(<struct> [@swizzle_set(chars = (<str> "\"xyzw\""), indices = [(<i64> 0), (<i64> 1), (<i64> 2), (<i64> 3)])] Point <(<generic> M), (<generic> N), (<generic> K)>
-  (<field> position: (<tensor> <f32> [(<i64> 4)]))
-  (<field> color: (<tensor> <f32> [(<i64> 4)]))
-)
+(module
+  (attributed
+    (attrs
+      (attr (path swizzle_set)
+        (args (arg chars "xyzw") (arg indices (tensor (row 0 1 2 3))))))
+    (struct Point
+      (generics M N K)
+      (field position (tensor-type f32 (axes 4)))
+      (field color (tensor-type f32 (axes 4))))))

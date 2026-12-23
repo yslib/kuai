@@ -2,16 +2,26 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/valid/type_and_value_delimiters.ku
 ---
-(<let> a: (<tensor> <f32> [(</> (<+> N, (<i64> 15)), (<i64> 16))]))
-(<let> b: (<tensor> (<type> Vector <<f32>>) [M, N]))
-(<let> c: (<generator_type> (<type> T) | [F]))
-(<let> d: (<generator_type> (<type> T) | _width))
-(<let> e: (<tensor> (<type> T) [_width, .._axes, _]))
-(<func> (<proto> map <(<generic> T: (<type> Atom)), (<generic> U: (<type> Bound) = (<generator_type> (<type> T) | F))> ((<param> x: (<generator_type> (<tensor> (<type> T) [..C]) | F))) -> (<tensor> (<type> T) [..F, ..C])) (<block>
-  (<tail> (<call> convert <(<generator_type> (<type> T) | F), (<tuple_type> (<type> K), (<type> V)), <unit_type>> (x)))
-))
-[(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)]
-(<tuple> x, y)
-(<comprehension> (<call> f (i)) | [(<in> i (<range> (<i64> 0)..N))])
-(<call> sum ((<generator> x | [(<in> x a)])))
-(<call> f ((<generator> x | [(<in> x a)]), y))
+(module
+  (let a (type (tensor-type f32 (axes (/ (+ N 15) 16)))))
+  (let b (type (tensor-type (apply-type Vector f32) (axes M N))))
+  (let c (type (generator-type T (axes F))))
+  (let d (type (generator-type T _width)))
+  (let e (type (tensor-type T (axes _width (splice _axes) (hole)))))
+  (func map
+    (generics
+      (generic T (bound Atom))
+      (generic U (bound Bound) (default (generator-type T F))))
+    (params (param x (generator-type (tensor-type T (axes (splice C))) F)))
+    (returns (tensor-type T (axes (splice F) (splice C))))
+    (block
+      (tail
+        (call
+          convert
+          (type-args (generator-type T F) (tuple-type K V) (unit-type))
+          x))))
+  (semi (tensor (row 1 2) (row 3 4)))
+  (semi (tuple x y))
+  (semi (comprehension (call f i) (in i (range 0 N))))
+  (semi (call sum (generator x (in x a))))
+  (semi (call f (generator x (in x a)) y)))

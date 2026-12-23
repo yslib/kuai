@@ -2,5 +2,9 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_return_generic.ku
 ---
-(<func> (<proto> f () -> (<type> Box <(<generator_type> (<type> T) | [N])>) (<where> [N == (<i64> 0)])))
-(<func> (<proto> survived ()) (<block>))
+(module
+  (func f
+    (params)
+    (returns (apply-type Box (generator-type T (axes N))))
+    (where (== N 0)))
+  (func survived (params) (block)))

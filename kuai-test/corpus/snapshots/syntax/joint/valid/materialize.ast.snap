@@ -2,17 +2,40 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/joint/valid/materialize.ku
 ---
-@![std::math, std::io]
-(<env> [@std::statistics] financial [(<spread> std::reduction), (<binding> mean), (<binding> avg = std::statistics::mean)])
-(<func> [@export(name = (<str> "\"copy\"")), @[financial, gpu(device = (<i64> 0))]] (<proto> materialize <(<generic> T: (<type> Atom)), (<generic> F: (<type> Frame)), (<generic> C: (<type> Shape))> ((<param> input: (<generator_type> (<tensor> (<type> T) [..C]) | F))) -> (<tensor> (<type> T) [..F, ..C])) (<block>
-  (<block> [@std::io]
-    (<call> print (input))
-  );
-  (<tail> (<comprehension> (<block> [@math]
-    (<let> value = cell)
-    (<tail> value)
-  ) | [(<in> cell input)]))
-))
-(<let> pair: (<generator_type> (<tuple_type> (<type> T), <unit_type>) | [_, N]) = (<generator> (<tuple> (<index> x [i, j]), <unit>) | [(<in> i M), (<in> j N)]))
-(<let> one: (<generator_type> (<tuple_type> (<type> T)) | []))
-(<let> any: (<generator_type> (<type> T) | _))
+(module
+  (file-env (path std math) (path std io))
+  (attributed
+    (attrs (attr (path std statistics)))
+    (env financial
+      (spread (path std reduction))
+      (binding mean)
+      (binding avg (path std statistics mean))))
+  (attributed
+    (attrs
+      (attr (path export) (args (arg name "copy")))
+      (group (attr (path financial)) (attr (path gpu) (args (arg device 0)))))
+    (func materialize
+      (generics
+        (generic T (bound Atom))
+        (generic F (bound Frame))
+        (generic C (bound Shape)))
+      (params
+        (param input (generator-type (tensor-type T (axes (splice C))) F)))
+      (returns (tensor-type T (axes (splice F) (splice C))))
+      (block
+        (semi
+          (block
+            (attrs (attr (path std io)))
+            (semi (call print input))))
+        (tail
+          (comprehension
+            (block
+              (attrs (attr (path math)))
+              (let value cell)
+              (tail value))
+            (in cell input))))))
+  (let pair
+    (type (generator-type (tuple-type T (unit-type)) (axes (hole) N)))
+    (generator (tuple (index x i j) (unit)) (in i M) (in j N)))
+  (let one (type (generator-type (tuple-type T) (axes))))
+  (let any (type (generator-type T (wildcard)))))

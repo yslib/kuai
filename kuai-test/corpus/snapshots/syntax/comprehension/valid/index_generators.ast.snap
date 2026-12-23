@@ -2,20 +2,37 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/valid/index_generators.ku
 ---
-(<let> g: (<generator_type> (<tuple_type> <i32>, <i64>) | [M, N]) = (<generator> (<tuple> i, j) | [(<in> i I), (<in> j J)]))
-(<let> t: (<tensor> (<tuple_type> <i32>, <i64>) [M, N]) = (<comprehension> (<tuple> i, j) | [(<in> i I), (<in> j J)]))
-(<let> a = (<index> A [g]))
-(<let> b = (<index> A [t]))
-(<let> c = (<index> A [(<generator> (<tuple> i, j) | [(<in> i I), (<in> j J)])]))
-(<let> d = (<index> A [(<generator> (<tuple> i, j) | [(<in> i I), (<in> j J)])]))
-(<let> e = (<index> A [(<comprehension> (<tuple> i, j) | [(<in> i I), (<in> j J)])]))
-(<let> f = (<index> A [(<generator> i | [(<in> i (<range> (<i64> 0)..N step (<i64> 2))), (<let> x = (<index> mask [i])), (<filter> x)])]))
-(<let> h = (<index> A [(<generator> (<conditional> i if (<index> ok [i])
-else (<i64> 0)) | [(<in> i I)])]))
-(<let> k = (<index> X [(<generator> (<tuple> b, (<index> P [b, q])) | [(<in> b B), (<in> q Q)])]))
-(<let> r = (<dot> (<index> (<index> A [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) (<call> zip (I, J)))])]) [k0]), field))
-(<let> s = (<index> A [(<index> B [(<generator> i | [(<in> i I)])]), j]))
-(<let> u = (<index> A [(<generator> i | [(<in> i I)]), j]))
-(<let> v = (<comprehension> (<index> A [i]) | [(<in> i I)]))
-(<let> w = (<call> sum ((<generator> (<index> (<index> A [(<generator> i | [(<in> i I)])]) [k]) | [(<in> k K)]))))
-(<set> (<index> A [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) ps)])]) = values)
+(module
+  (let g
+    (type (generator-type (tuple-type i32 i64) (axes M N)))
+    (generator (tuple i j) (in i I) (in j J)))
+  (let t
+    (type (tensor-type (tuple-type i32 i64) (axes M N)))
+    (comprehension (tuple i j) (in i I) (in j J)))
+  (let a (index A g))
+  (let b (index A t))
+  (let c (index A (generator (tuple i j) (in i I) (in j J))))
+  (let d (index A (generator (tuple i j) (in i I) (in j J))))
+  (let e (index A (comprehension (tuple i j) (in i I) (in j J))))
+  (let f
+    (index
+      A
+      (generator
+        i
+        (in i (range 0 N (step 2)))
+        (let x (index mask i))
+        (filter x))))
+  (let h (index A (generator (if-expr (index ok i) i 0) (in i I))))
+  (let k (index X (generator (tuple b (index P b q)) (in b B) (in q Q))))
+  (let r
+    (member
+      (index
+        (index A (generator (tuple i j) (in (tuple i j) (call zip I J))))
+        k0)
+      field))
+  (let s (index A (index B (generator i (in i I))) j))
+  (let u (index A (generator i (in i I)) j))
+  (let v (comprehension (index A i) (in i I)))
+  (let w
+    (call sum (generator (index (index A (generator i (in i I))) k) (in k K))))
+  (set (index A (generator (tuple i j) (in (tuple i j) ps))) values))

@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/dim_expr/valid/precedence.ku
 ---
-(<func> (<proto> f ((<param> x: (<tensor> <f32> [(<+> N, (<*> (<i64> 2),
-M)), (</> (<-> K, (<i64> 1)), (<i64> 2))])))))
+(module
+  (func f
+    (params (param x (tensor-type f32 (axes (+ N (* 2 M)) (/ (- K 1) 2)))))))

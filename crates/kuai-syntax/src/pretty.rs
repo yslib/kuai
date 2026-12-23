@@ -5,829 +5,504 @@ use crate::name::Interner;
 use pretty::{Arena, DocAllocator, DocBuilder};
 use std::fmt::Write;
 
-pub struct PrintContext<'a> {
-    pub interner: &'a Interner,
+type Doc<'a> = DocBuilder<'a, Arena<'a>>;
+
+/// Canonical S-expression shared by syntax snapshots, the compiler and editors.
+/// The caller owns the final newline. Byte offsets and trivia belong to the CST.
+pub fn print_ast(ast: &Module, interner: &Interner) -> String {
+    let arena = Arena::new();
+    let printer = Printer {
+        arena: &arena,
+        interner,
+    };
+    let mut text = String::new();
+    printer
+        .module(ast)
+        .into_doc()
+        .render_fmt(80, &mut text)
+        .expect("writing to String");
+    text
 }
 
-pub trait Pretty {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone;
+struct Printer<'a> {
+    arena: &'a Arena<'a>,
+    interner: &'a Interner,
 }
 
-fn wrap_list<'a, 'b, D, T>(
-    alloc: &'a D,
-    ctx: &PrintContext<'a>,
-    open: &'a str,
-    items: &'b [T],
-    close: &'a str,
-) -> DocBuilder<'a, D>
-where
-    D: DocAllocator<'a>,
-    D::Doc: Clone,
-    T: Pretty,
-{
-    if items.is_empty() {
-        return alloc.text(format!("{}{}", open, close));
+impl<'a> Printer<'a> {
+    fn list(
+        &self,
+        head: Doc<'a>,
+        items: impl IntoIterator<Item = Doc<'a>>,
+        separator: Doc<'a>,
+    ) -> Doc<'a> {
+        let body = self
+            .arena
+            .concat(items.into_iter().map(|item| separator.clone().append(item)));
+        self.arena
+            .text("(")
+            .append(head)
+            .append(body.nest(2))
+            .append(")")
     }
-    let inner = alloc.intersperse(
-        items.iter().map(|item| item.to_doc(alloc, ctx)),
-        alloc.text(", "),
-    );
-    alloc
-        .text(open)
-        .append(inner)
-        .append(alloc.text(close))
-        .group()
-}
 
-impl Pretty for PrimitiveType {
-    fn to_doc<'a, D>(&self, alloc: &'a D, _ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            PrimitiveType::Bool => alloc.text("<bool>"),
-            PrimitiveType::Char => alloc.text("<char>"),
-            PrimitiveType::I8 => alloc.text("<i8>"),
-            PrimitiveType::I16 => alloc.text("<i16>"),
-            PrimitiveType::I32 => alloc.text("<i32>"),
-            PrimitiveType::I64 => alloc.text("<i64>"),
-            PrimitiveType::F32 => alloc.text("<f32>"),
-            PrimitiveType::F64 => alloc.text("<f64>"),
+    fn form(&self, tag: &'static str, args: impl IntoIterator<Item = Doc<'a>>) -> Doc<'a> {
+        self.list(self.arena.text(tag), args, self.arena.line())
+            .group()
+    }
+
+    fn named(
+        &self,
+        tag: &'static str,
+        name: Doc<'a>,
+        args: impl IntoIterator<Item = Doc<'a>>,
+    ) -> Doc<'a> {
+        let head = self.arena.text(tag).append(" ").append(name);
+        self.list(head, args, self.arena.line()).group()
+    }
+
+    // Keep siblings on separate lines so editing one doesn't reflow its neighbors.
+    fn section(&self, tag: &'static str, items: Vec<Doc<'a>>) -> Doc<'a> {
+        if items.len() < 2 {
+            self.form(tag, items)
+        } else {
+            self.list(self.arena.text(tag), items, self.arena.hardline())
         }
     }
-}
 
-// display as (type value)
-impl Pretty for Literal {
-    fn to_doc<'a, D>(&self, alloc: &'a D, _ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            Literal::Bool(value) => alloc.text(format!("(<bool> {})", value)),
-            Literal::Float(f) => alloc.text(format!("(<f64> {})", f)),
-            Literal::Int(i) => alloc.text(format!("(<i64> {})", i)),
-            Literal::String(s) => alloc.text(format!("(<str> {:?})", s)),
+    fn error(&self, kind: &'static str) -> Doc<'a> {
+        self.form("error", [self.arena.text(kind)])
+    }
+
+    fn ident(&self, id: &Ident) -> Doc<'a> {
+        let name = self.interner.resolve(&id.id);
+        if name == ERROR_IDENT_NAME {
+            self.error("ident")
+        } else {
+            self.arena.text(name)
         }
     }
-}
 
-impl Pretty for Ident {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        alloc.text(ctx.interner.resolve(&self.id))
+    fn path(&self, path: &Path) -> Doc<'a> {
+        self.form(
+            "path",
+            path.segments.iter().map(|segment| self.ident(segment)),
+        )
     }
-}
 
-impl Pretty for Argument {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let value = match &self.value {
-            ArgumentValue::Expr(expr) => expr.to_doc(alloc, ctx),
-            ArgumentValue::Attribute(attr) => attr.to_doc(alloc, ctx),
+    fn env_path(&self, env: &EnvExpr) -> Doc<'a> {
+        let EnvExpr::Path(path) = env;
+        self.path(path)
+    }
+
+    fn arg(&self, arg: &Argument) -> Doc<'a> {
+        let value = match &arg.value {
+            ArgumentValue::Expr(x) => self.expr(x),
+            ArgumentValue::Attribute(x) => self.attr(x),
         };
-        match &self.name {
-            Some(name) => name
-                .to_doc(alloc, ctx)
-                .append(alloc.text(" = "))
-                .append(value),
+        match &arg.name {
+            Some(name) => self.named("arg", self.ident(name), [value]),
             None => value,
         }
     }
-}
 
-impl Pretty for Path {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        alloc.intersperse(
-            self.segments.iter().map(|seg| seg.to_doc(alloc, ctx)),
-            alloc.text("::"),
-        )
+    fn attr(&self, attr: &Attribute) -> Doc<'a> {
+        let args = attr
+            .args_span
+            .as_ref()
+            .map(|_| self.form("args", attr.args.iter().map(|arg| self.arg(arg))));
+        self.named("attr", self.path(&attr.path), args)
     }
-}
 
-impl Pretty for Attribute {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = self.path.to_doc(alloc, ctx);
-        if self.group_span.is_none() {
-            doc = alloc.text("@").append(doc);
+    fn attrs(&self, items: &[Attribute]) -> Option<Doc<'a>> {
+        if items.is_empty() {
+            return None;
         }
-        if self.args_span.is_some() {
-            doc = doc.append(wrap_list(alloc, ctx, "(", &self.args, ")"));
-        }
-        doc
-    }
-}
-
-// Groups share a span. A sequence of ungrouped attributes stays separate.
-fn attributes_doc<'a, D>(
-    alloc: &'a D,
-    ctx: &PrintContext<'a>,
-    attributes: &[Attribute],
-) -> DocBuilder<'a, D>
-where
-    D: DocAllocator<'a>,
-    D::Doc: Clone,
-{
-    if attributes.is_empty() {
-        return alloc.nil();
-    }
-    let groups = attributes.chunk_by(|a, b| a.group_span.is_some() && a.group_span == b.group_span);
-    let docs = groups.map(|group| {
-        if group[0].group_span.is_some() {
-            wrap_list(alloc, ctx, "@[", group, "]")
-        } else {
-            group[0].to_doc(alloc, ctx)
-        }
-    });
-    alloc
-        .text(" [")
-        .append(alloc.intersperse(docs, alloc.text(", ")))
-        .append(alloc.text("]"))
-}
-
-impl Pretty for EnvExpr {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            EnvExpr::Path(path) => path.to_doc(alloc, ctx),
-        }
-    }
-}
-
-impl Pretty for EnvMember {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match &self.kind {
-            EnvMemberKind::Spread(env) => alloc
-                .text("(<spread> ")
-                .append(env.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            EnvMemberKind::Binding { name, source } => {
-                let mut doc = alloc.text("(<binding> ").append(name.to_doc(alloc, ctx));
-                if let Some(source) = source {
-                    doc = doc
-                        .append(alloc.text(" = "))
-                        .append(source.to_doc(alloc, ctx));
-                }
-                doc.append(alloc.text(")"))
-            }
-        }
-    }
-}
-
-impl Pretty for BinaryOp {
-    fn to_doc<'a, D>(&self, alloc: &'a D, _ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        alloc.text(self.pretty_label())
-    }
-}
-
-impl Pretty for Expr {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match &self {
-            Expr::Unit(_) => alloc.text("<unit>"),
-            Expr::Block(block) => block.to_doc(alloc, ctx),
-            Expr::Literal(lit) => lit.to_doc(alloc, ctx),
-            Expr::Variable(ident) => ident.to_doc(alloc, ctx),
-            Expr::Negate(expr) => alloc
-                .text("(<negate> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            Expr::Binary { left, op, right } => alloc
-                .text("(")
-                .append(op.to_doc(alloc, ctx))
-                .append(alloc.space())
-                .append(
-                    left.to_doc(alloc, ctx)
-                        .append(alloc.text(","))
-                        .append(alloc.softline())
-                        .append(right.to_doc(alloc, ctx)),
-                )
-                .append(alloc.text(")"))
-                .group(),
-            Expr::Conditional(expr) => alloc
-                .text("(<conditional> ")
-                .append(expr.then_value.to_doc(alloc, ctx))
-                .append(alloc.softline())
-                .append(alloc.text("if "))
-                .append(expr.condition.to_doc(alloc, ctx))
-                .append(alloc.softline())
-                .append(alloc.text("else "))
-                .append(expr.else_value.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            Expr::MemberAccess { target, member } => alloc
-                .text("(<dot> ")
-                .append(target.to_doc(alloc, ctx))
-                .append(alloc.text(", "))
-                .append(member.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            Expr::NamespaceAccess { namespace, member } => alloc
-                .text("(<::> ")
-                .append(namespace.to_doc(alloc, ctx))
-                .append(alloc.text(", "))
-                .append(member.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            Expr::Index { target, indices } => alloc
-                .text("(<index> ")
-                .append(target.to_doc(alloc, ctx))
-                .append(alloc.space())
-                .append(wrap_list(alloc, ctx, "[", indices, "]"))
-                .append(alloc.text(")"))
-                .group(),
-            Expr::TensorLiteral { rows, .. } => {
-                if let [row] = rows.as_slice() {
-                    wrap_list(alloc, ctx, "[", row, "]")
+        let groups = items.chunk_by(|a, b| a.group_span.is_some() && a.group_span == b.group_span);
+        Some(self.form(
+            "attrs",
+            groups.map(|group| {
+                if group[0].group_span.is_some() {
+                    self.form("group", group.iter().map(|a| self.attr(a)))
                 } else {
-                    alloc
-                        .text("[")
-                        .append(alloc.intersperse(
-                            rows.iter().map(|row| wrap_list(alloc, ctx, "", row, "")),
-                            alloc.text(";").append(alloc.line()),
-                        ))
-                        .append(alloc.text("]"))
-                        .group()
+                    self.attr(&group[0])
                 }
+            }),
+        ))
+    }
+
+    fn literal(&self, literal: &Literal) -> Doc<'a> {
+        match literal {
+            Literal::Int(value) => self.arena.as_string(*value),
+            Literal::Bool(value) => self.arena.as_string(*value),
+            Literal::Float(value) if !value.is_finite() => {
+                self.form("float", [self.arena.as_string(*value)])
             }
-            Expr::Tuple(items) => wrap_list(alloc, ctx, "(<tuple> ", items, ")"),
-            Expr::Range(range) => range.to_doc(alloc, ctx),
-            Expr::Generator(expr) => alloc
-                .text("(<generator> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            Expr::Comprehension(expr) => alloc
-                .text("(<comprehension> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
+            Literal::Float(value) if value.fract() == 0.0 => self.arena.text(format!("{value}.0")),
+            Literal::Float(value) => self.arena.as_string(*value),
+            Literal::String(raw) => self.arena.text(string_token(raw)),
+        }
+    }
+
+    fn expr(&self, expr: &Expr) -> Doc<'a> {
+        match expr {
+            Expr::Unit(_) => self.form("unit", []),
+            Expr::Block(block) => self.block(block),
+            Expr::Literal(literal) => self.literal(literal),
+            Expr::Variable(name) => self.ident(name),
+            Expr::Negate(e) => self.form("-", [self.expr(e)]),
+            Expr::Binary { left, op, right } => {
+                self.form(op.symbol(), [self.expr(left), self.expr(right)])
+            }
+            Expr::Conditional(cond) => self.form(
+                "if-expr",
+                [
+                    self.expr(&cond.condition),
+                    self.expr(&cond.then_value),
+                    self.expr(&cond.else_value),
+                ],
+            ),
+            Expr::MemberAccess { target, member } => {
+                self.form("member", [self.expr(target), self.ident(member)])
+            }
+            Expr::NamespaceAccess { namespace, member } => {
+                self.form("namespace", [self.expr(namespace), self.ident(member)])
+            }
+            Expr::Index { target, indices } => self.form(
+                "index",
+                std::iter::once(self.expr(target))
+                    .chain(indices.iter().map(|index| self.expr(index))),
+            ),
+            Expr::TensorLiteral { rows, .. } => self.form(
+                "tensor",
+                rows.iter()
+                    .map(|row| self.form("row", row.iter().map(|e| self.expr(e)))),
+            ),
+            Expr::Tuple(items) => self.form("tuple", items.iter().map(|e| self.expr(e))),
+            Expr::Range(range) => self.range(range),
+            Expr::Generator(e) => self.qualified("generator", e),
+            Expr::Comprehension(e) => self.qualified("comprehension", e),
             Expr::Call {
                 func,
                 generics,
                 args,
             } => {
-                let mut doc = alloc.text("(<call> ").append(func.to_doc(alloc, ctx));
+                let mut items = vec![self.expr(func)];
                 if !generics.is_empty() {
-                    doc = doc.append(wrap_list(alloc, ctx, " <", generics, ">"));
+                    items.push(self.form("type-args", generics.iter().map(|ty| self.ty(ty))));
                 }
-                doc.append(alloc.space())
-                    .append(wrap_list(alloc, ctx, "(", args, ")"))
-                    .append(alloc.text(")"))
-                    .group()
+                items.extend(args.iter().map(|arg| self.arg(arg)));
+                self.form("call", items)
             }
-            Expr::Error(_) => alloc.text("<error>"),
+            Expr::Error(_) => self.error("expr"),
         }
     }
-}
 
-impl Pretty for Pattern {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            Pattern::Name(name) => name.to_doc(alloc, ctx),
-            Pattern::Tuple(items) => wrap_list(alloc, ctx, "(<tuple> ", items, ")"),
+    fn range(&self, range: &Range) -> Doc<'a> {
+        let mut parts = vec![self.expr(&range.start), self.expr(&range.end)];
+        if let Some(step) = &range.step {
+            parts.push(self.form("step", [self.expr(step)]));
         }
+        self.form("range", parts)
     }
-}
 
-impl Pretty for Qualifier {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            Qualifier::Bind { pattern, source } => alloc
-                .text("(<in> ")
-                .append(pattern.to_doc(alloc, ctx))
-                .append(alloc.space())
-                .append(source.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            Qualifier::Let { pattern, value } => alloc
-                .text("(<let> ")
-                .append(pattern.to_doc(alloc, ctx))
-                .append(alloc.text(" = "))
-                .append(value.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            Qualifier::Filter(expr) => alloc
-                .text("(<filter> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")")),
-            Qualifier::Error(_) => alloc.text("<error>"),
-        }
-    }
-}
-
-impl Pretty for QualifiedExpr {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        self.body
-            .to_doc(alloc, ctx)
-            .append(alloc.text(" | "))
-            .append(wrap_list(alloc, ctx, "[", &self.qualifiers, "]"))
-            .group()
-    }
-}
-
-impl Pretty for DimExpr {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            DimExpr::Int(value) => Literal::Int(*value).to_doc(alloc, ctx),
-            DimExpr::Name(name) => name.to_doc(alloc, ctx),
-            DimExpr::Binary { left, op, right } => alloc
-                .text("(")
-                .append(alloc.text(op.pretty_label()))
-                .append(alloc.space())
-                .append(
-                    left.to_doc(alloc, ctx)
-                        .append(alloc.text(","))
-                        .append(alloc.softline())
-                        .append(right.to_doc(alloc, ctx)),
-                )
-                .append(alloc.text(")"))
-                .group(),
-            DimExpr::Error(_) => alloc.text("<error>"),
-        }
-    }
-}
-
-impl Pretty for Axis {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            Axis::Extent { expr, .. } => expr.to_doc(alloc, ctx),
-            Axis::Hole(_) => alloc.text("_"),
-            Axis::Splice { name, .. } => alloc.text("..").append(name.to_doc(alloc, ctx)),
-            Axis::Error(_) => alloc.text("<error>"),
-        }
-    }
-}
-
-impl Pretty for Axes {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        wrap_list(alloc, ctx, "[", &self.items, "]")
-    }
-}
-
-impl Pretty for FramePattern {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            FramePattern::Wildcard(_) => alloc.text("_"),
-            FramePattern::Named(name) => name.to_doc(alloc, ctx),
-            FramePattern::Axes(shape) => shape.to_doc(alloc, ctx),
-            FramePattern::Error(_) => alloc.text("<error>"),
-        }
-    }
-}
-
-impl Pretty for TypeExpr {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            TypeExpr::Unit(_) => alloc.text("<unit_type>"),
-            TypeExpr::Primitive(p, _) => p.to_doc(alloc, ctx),
-            TypeExpr::Named { name, generics, .. } => {
-                let mut doc = alloc.text("(<type> ").append(name.to_doc(alloc, ctx));
-                if !generics.is_empty() {
-                    doc = doc.append(wrap_list(alloc, ctx, " <", generics, ">"));
-                }
-                doc.append(alloc.text(")")).group()
+    fn pattern(&self, pattern: &Pattern) -> Doc<'a> {
+        match pattern {
+            Pattern::Name(name) => self.ident(name),
+            Pattern::Tuple(items) => {
+                self.form("tuple", items.iter().map(|pattern| self.pattern(pattern)))
             }
-            TypeExpr::Tuple { items, .. } => wrap_list(alloc, ctx, "(<tuple_type> ", items, ")"),
+        }
+    }
+
+    fn qualified(&self, tag: &'static str, expr: &QualifiedExpr) -> Doc<'a> {
+        let qualifiers = expr.qualifiers.iter().map(|qualifier| match qualifier {
+            Qualifier::Bind { pattern, source } => {
+                self.form("in", [self.pattern(pattern), self.expr(source)])
+            }
+            Qualifier::Let { pattern, value } => {
+                self.form("let", [self.pattern(pattern), self.expr(value)])
+            }
+            Qualifier::Filter(e) => self.form("filter", [self.expr(e)]),
+            Qualifier::Error(_) => self.error("qualifier"),
+        });
+        self.form(
+            tag,
+            std::iter::once(self.expr(&expr.body)).chain(qualifiers),
+        )
+    }
+
+    fn dim(&self, expr: &DimExpr) -> Doc<'a> {
+        match expr {
+            DimExpr::Int(value) => self.arena.as_string(*value),
+            DimExpr::Name(name) => self.ident(name),
+            DimExpr::Binary { left, op, right } => {
+                self.form(op.symbol(), [self.dim(left), self.dim(right)])
+            }
+            DimExpr::Error(_) => self.error("dim"),
+        }
+    }
+
+    fn frame(&self, frame: &FramePattern) -> Doc<'a> {
+        match frame {
+            FramePattern::Wildcard(_) => self.form("wildcard", []),
+            FramePattern::Named(name) => self.ident(name),
+            FramePattern::Axes(axes) => self.form(
+                "axes",
+                axes.items.iter().map(|item| match item {
+                    Axis::Extent { expr, .. } => self.dim(expr),
+                    Axis::Hole(_) => self.form("hole", []),
+                    Axis::Splice { name, .. } => self.form("splice", [self.ident(name)]),
+                    Axis::Error(_) => self.error("axis"),
+                }),
+            ),
+            FramePattern::Error(_) => self.error("frame"),
+        }
+    }
+
+    fn ty(&self, ty: &TypeExpr) -> Doc<'a> {
+        use PrimitiveType::*;
+        match ty {
+            TypeExpr::Unit(_) => self.form("unit-type", []),
+            TypeExpr::Primitive(primitive, _) => self.arena.text(match primitive {
+                Bool => "bool",
+                Char => "char",
+                I8 => "i8",
+                I16 => "i16",
+                I32 => "i32",
+                I64 => "i64",
+                F32 => "f32",
+                F64 => "f64",
+            }),
+            TypeExpr::Named { name, generics, .. } if generics.is_empty() => self.ident(name),
+            TypeExpr::Named { name, generics, .. } => self.named(
+                "apply-type",
+                self.ident(name),
+                generics.iter().map(|ty| self.ty(ty)),
+            ),
+            TypeExpr::Tuple { items, .. } => {
+                self.form("tuple-type", items.iter().map(|ty| self.ty(ty)))
+            }
             TypeExpr::Comprehension {
-                cell, frame, form, ..
+                cell,
+                frame,
+                form: kind,
+                ..
             } => {
-                let (tag, separator) = match form {
-                    ComprehensionForm::Materialized => ("(<tensor> ", " "),
-                    ComprehensionForm::Generator => ("(<generator_type> ", " | "),
+                let tag = match kind {
+                    ComprehensionForm::Materialized => "tensor-type",
+                    ComprehensionForm::Generator => "generator-type",
                 };
-                alloc
-                    .text(tag)
-                    .append(cell.to_doc(alloc, ctx))
-                    .append(alloc.text(separator))
-                    .append(frame.to_doc(alloc, ctx))
-                    .append(alloc.text(")"))
-                    .group()
+                self.form(tag, [self.ty(cell), self.frame(frame)])
             }
-            TypeExpr::Error { .. } => alloc.text("<type_error>"),
+            TypeExpr::Error { .. } => self.error("type"),
         }
     }
-}
 
-impl Pretty for Param {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc
-            .text("(<param> ")
-            .append(self.name.to_doc(alloc, ctx))
-            .append(alloc.text(": "))
-            .append(self.ty.to_doc(alloc, ctx));
-
-        if let Some(default) = &self.default_value {
-            doc = doc
-                .append(alloc.text(" = "))
-                .append(default.to_doc(alloc, ctx));
+    fn generics(&self, items: &[GenericParam]) -> Option<Doc<'a>> {
+        if items.is_empty() {
+            return None;
         }
-        doc.append(alloc.text(")")).group()
-    }
-}
-
-impl Pretty for GenericParam {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc
-            .text("(<generic> ")
-            .append(self.name.to_doc(alloc, ctx));
-        if let Some(ref bound) = self.bound {
-            doc = doc
-                .append(alloc.text(": "))
-                .append(bound.to_doc(alloc, ctx));
-        }
-        if let Some(ref default) = self.default_type {
-            doc = doc
-                .append(alloc.text(" = "))
-                .append(default.to_doc(alloc, ctx));
-        }
-        doc.append(alloc.text(")")).group()
-    }
-}
-
-impl Pretty for BlockTail {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        alloc
-            .text("(<tail> ")
-            .append(self.expr.to_doc(alloc, ctx))
-            .append(alloc.text(")"))
-    }
-}
-
-impl Pretty for Block {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let header = alloc
-            .text("(<block>")
-            .append(attributes_doc(alloc, ctx, &self.attributes));
-        if self.stmts.is_empty() && self.tail.is_none() {
-            return header.append(alloc.text(")"));
-        }
-        let statements = self.stmts.iter().map(|s| s.to_doc(alloc, ctx));
-        let tail = self.tail.iter().map(|tail| tail.to_doc(alloc, ctx));
-        let body = alloc.intersperse(statements.chain(tail), alloc.hardline());
-        header
-            .append(alloc.hardline().append(body).nest(2))
-            .append(alloc.hardline())
-            .append(alloc.text(")"))
-            .group()
-    }
-}
-
-impl Pretty for DimConstraint {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            Self::Compare {
-                left, op, right, ..
-            } => left
-                .to_doc(alloc, ctx)
-                .append(alloc.space())
-                .append(alloc.text(op.symbol()))
-                .append(alloc.space())
-                .append(right.to_doc(alloc, ctx)),
-            Self::Error(_) => alloc.text("<error>"),
-        }
-    }
-}
-
-impl Pretty for FuncProto {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc.text("(<proto> ").append(self.name.to_doc(alloc, ctx));
-        if !self.generics.is_empty() {
-            doc = doc
-                .append(alloc.space())
-                .append(wrap_list(alloc, ctx, "<", &self.generics, ">"));
-        }
-        doc = doc
-            .append(alloc.space())
-            .append(wrap_list(alloc, ctx, "(", &self.params, ")"));
-
-        if let Some(ref ret) = self.return_type {
-            doc = doc
-                .append(alloc.text(" -> "))
-                .append(ret.to_doc(alloc, ctx));
-        }
-        if let Some(clause) = &self.where_clause {
-            doc = doc.append(wrap_list(
-                alloc,
-                ctx,
-                " (<where> [",
-                &clause.constraints,
-                "])",
-            ));
-        }
-        doc.append(alloc.text(")")).group()
-    }
-}
-
-impl Pretty for FuncDecl {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc.text("(<func> ");
-        doc = doc.append(self.proto.to_doc(alloc, ctx));
-
-        if let Some(ref body) = self.body {
-            doc = doc.append(alloc.space()).append(body.to_doc(alloc, ctx));
-        }
-        doc.append(alloc.text(")")).group()
-    }
-}
-
-impl Pretty for FieldDecl {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        alloc
-            .text("(<field> ")
-            .append(self.name.to_doc(alloc, ctx))
-            .append(alloc.text(": "))
-            .append(self.ty.to_doc(alloc, ctx))
-            .append(alloc.text(")"))
-            .group()
-    }
-}
-
-impl Pretty for StructDecl {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let fields_doc = alloc.intersperse(
-            self.fields.iter().map(|f| f.to_doc(alloc, ctx)),
-            alloc.hardline(),
-        );
-
-        let mut doc = alloc.text("").append(self.name.to_doc(alloc, ctx));
-        if !self.generics.is_empty() {
-            doc = doc
-                .append(alloc.space())
-                .append(wrap_list(alloc, ctx, "<", &self.generics, ">"));
-        }
-        doc.append(alloc.hardline().append(fields_doc).nest(2))
-            .append(alloc.hardline())
-            .append(alloc.text(")"))
-            .group()
-    }
-}
-
-impl Pretty for Range {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc
-            .text("(<range> ")
-            .append(self.start.to_doc(alloc, ctx))
-            .append(alloc.text(".."))
-            .append(self.end.to_doc(alloc, ctx));
-
-        if let Some(step) = &self.step {
-            doc = doc
-                .append(alloc.text(" step "))
-                .append(step.to_doc(alloc, ctx));
-        }
-        doc.append(alloc.text(")"))
-    }
-}
-
-impl Pretty for DimDecl {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let mut doc = alloc.text("(<dim> ").append(self.name.to_doc(alloc, ctx));
-        if let Some(bound) = &self.bound {
-            doc = doc
-                .append(alloc.text(": "))
-                .append(bound.to_doc(alloc, ctx));
-        }
-        if let Some(val) = &self.value {
-            doc = doc.append(alloc.text(" = ")).append(val.to_doc(alloc, ctx));
-        }
-        doc.append(alloc.text(")"))
-    }
-}
-
-impl Pretty for ElseBranch {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        match self {
-            ElseBranch::Block(b) => b.to_doc(alloc, ctx),
-            ElseBranch::If(s) => s.to_doc(alloc, ctx),
-        }
-    }
-}
-
-impl Pretty for Stmt {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let header = |label: &'static str| {
-            alloc
-                .text(label)
-                .append(attributes_doc(alloc, ctx, &self.attributes))
-                .append(alloc.space())
-        };
-        let simple = match &self.stmt {
-            StmtImpl::Env(env) => {
-                return header("(<env>")
-                    .append(env.name.to_doc(alloc, ctx))
-                    .append(alloc.space())
-                    .append(wrap_list(alloc, ctx, "[", &env.members, "]"))
-                    .append(alloc.text(")"))
-                    .group();
-            }
-            StmtImpl::Function(f) => {
-                let mut doc = header("(<func>").append(f.proto.to_doc(alloc, ctx));
-                if let Some(ref body) = f.body {
-                    doc = doc.append(alloc.space()).append(body.to_doc(alloc, ctx));
+        Some(self.form(
+            "generics",
+            items.iter().map(|param| {
+                let mut parts = Vec::new();
+                if let Some(bound) = &param.bound {
+                    parts.push(self.form("bound", [self.ty(bound)]));
                 }
-                return doc.append(alloc.text(")")).group();
-            }
-            StmtImpl::Struct(s) => return header("(<struct>").append(s.to_doc(alloc, ctx)),
-            StmtImpl::Expr(Expr::Block(block)) if self.semicolon.is_some() => {
-                block.to_doc(alloc, ctx).append(alloc.text(";"))
-            }
-            StmtImpl::Expr(expr) => expr.to_doc(alloc, ctx),
-            StmtImpl::Return(None) => alloc.text("<return>"),
-            StmtImpl::Return(Some(expr)) => alloc
-                .text("(<return> ")
-                .append(expr.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            StmtImpl::DimDecl(decls) => wrap_list(alloc, ctx, "(<dim_group> ", decls, ")"),
-            StmtImpl::VarDecl(VarDecl { name, ty, init, .. }) => {
-                let mut doc = alloc.text("(<let> ").append(name.to_doc(alloc, ctx));
-                if let Some(ty) = ty {
-                    doc = doc.append(alloc.text(": ")).append(ty.to_doc(alloc, ctx));
+                if let Some(default) = &param.default_type {
+                    parts.push(self.form("default", [self.ty(default)]));
                 }
-                if let Some(init) = init {
-                    doc = doc
-                        .append(alloc.text(" = "))
-                        .append(init.to_doc(alloc, ctx));
+                if parts.is_empty() {
+                    self.ident(&param.name)
+                } else {
+                    self.named("generic", self.ident(&param.name), parts)
                 }
-                doc.append(alloc.text(")")).group()
+            }),
+        ))
+    }
+
+    fn function(&self, function: &FuncDecl) -> Doc<'a> {
+        let proto = &function.proto;
+        let mut fields = Vec::new();
+        fields.extend(self.generics(&proto.generics));
+        fields.push(self.form(
+            "params",
+            proto.params.iter().map(|param| {
+                let mut fields = vec![self.ty(&param.ty)];
+                if let Some(default) = &param.default_value {
+                    fields.push(self.form("default", [self.expr(default)]));
+                }
+                self.named("param", self.ident(&param.name), fields)
+            }),
+        ));
+        if let Some(ty) = &proto.return_type {
+            fields.push(self.form("returns", [self.ty(ty)]));
+        }
+        if let Some(clause) = &proto.where_clause {
+            let constraints = clause
+                .constraints
+                .iter()
+                .map(|constraint| match constraint {
+                    DimConstraint::Compare {
+                        left, op, right, ..
+                    } => self.form(op.symbol(), [self.dim(left), self.dim(right)]),
+                    DimConstraint::Error(_) => self.error("constraint"),
+                });
+            fields.push(self.section("where", constraints.collect()));
+        }
+        if let Some(body) = &function.body {
+            fields.push(self.block(body));
+        }
+        self.named("func", self.ident(&proto.name), fields)
+    }
+
+    fn stmt(&self, stmt: &Stmt) -> Doc<'a> {
+        use StmtImpl::*;
+        let inner = match &stmt.stmt {
+            Env(env) => self.named(
+                "env",
+                self.ident(&env.name),
+                env.members.iter().map(|member| match &member.kind {
+                    EnvMemberKind::Spread(path) => self.form("spread", [self.env_path(path)]),
+                    EnvMemberKind::Binding { name, source } => self.named(
+                        "binding",
+                        self.ident(name),
+                        source.iter().map(|path| self.path(path)),
+                    ),
+                }),
+            ),
+            Function(function) => self.function(function),
+            Struct(decl) => {
+                let mut fields = Vec::new();
+                fields.extend(self.generics(&decl.generics));
+                fields.extend(decl.fields.iter().map(|field| {
+                    self.named("field", self.ident(&field.name), [self.ty(&field.ty)])
+                }));
+                self.named("struct", self.ident(&decl.name), fields)
             }
-            StmtImpl::Assignment { target, value, .. } => alloc
-                .text("(<set> ")
-                .append(target.to_doc(alloc, ctx))
-                .append(alloc.text(" = "))
-                .append(value.to_doc(alloc, ctx))
-                .append(alloc.text(")"))
-                .group(),
-            StmtImpl::If {
+            DimDecl(dims) => self.form(
+                "dims",
+                dims.iter().map(|dim| {
+                    let mut parts = Vec::new();
+                    if let Some(x) = &dim.bound {
+                        parts.push(self.form("bound", [self.expr(x)]));
+                    }
+                    if let Some(x) = &dim.value {
+                        parts.push(self.expr(x));
+                    }
+                    self.named("dim", self.ident(&dim.name), parts)
+                }),
+            ),
+            VarDecl(var) => {
+                let mut parts = Vec::new();
+                if let Some(ty) = &var.ty {
+                    parts.push(self.form("type", [self.ty(ty)]));
+                }
+                if let Some(x) = &var.init {
+                    parts.push(self.expr(x));
+                }
+                self.named("let", self.ident(&var.name), parts)
+            }
+            Assignment { target, value, .. } => {
+                self.form("set", [self.expr(target), self.expr(value)])
+            }
+            For {
+                var, range, body, ..
+            } => self.named(
+                "for",
+                self.ident(var),
+                [self.range(range), self.block(body)],
+            ),
+            If {
                 condtion,
                 then_branch,
                 else_branch,
-                ..
             } => {
-                let mut doc = header("(<if>")
-                    .append(condtion.to_doc(alloc, ctx))
-                    .append(alloc.space())
-                    .append(then_branch.to_doc(alloc, ctx));
-                if let Some(eb) = else_branch {
-                    doc = doc.append(alloc.space()).append(eb.to_doc(alloc, ctx));
+                let mut args = vec![self.expr(condtion), self.block(then_branch)];
+                if let Some(branch) = else_branch {
+                    args.push(match branch {
+                        ElseBranch::Block(block) => self.block(block),
+                        ElseBranch::If(stmt) => self.stmt(stmt),
+                    });
                 }
-                return doc.append(alloc.text(")")).group();
+                self.form("if", args)
             }
-            StmtImpl::For {
-                var, range, body, ..
-            } => {
-                return header("(<for>")
-                    .append(var.to_doc(alloc, ctx))
-                    .append(alloc.space())
-                    .append(range.to_doc(alloc, ctx))
-                    .append(alloc.space())
-                    .append(body.to_doc(alloc, ctx))
-                    .append(alloc.text(")"))
-                    .group();
-            }
-            StmtImpl::Break(_) => alloc.text("<break>"),
-            StmtImpl::Continue(_) => alloc.text("<continue>"),
-            StmtImpl::Error { .. } => alloc.text("<stmt_error>"),
+            Break(_) => self.form("break", []),
+            Continue(_) => self.form("continue", []),
+            Return(value) => self.form("return", value.iter().map(|x| self.expr(x))),
+            Expr(x) => self.form(
+                if stmt.semicolon.is_some() {
+                    "semi"
+                } else {
+                    "stmt"
+                },
+                [self.expr(x)],
+            ),
+            Error { .. } => self.error("stmt"),
         };
-        if self.attributes.is_empty() {
-            simple
-        } else {
-            header("(<attributed>")
-                .append(simple)
-                .append(alloc.text(")"))
+        match self.attrs(&stmt.attributes) {
+            None => inner,
+            Some(attrs) => self.form("attributed", [attrs, inner]),
         }
+    }
+
+    fn body(
+        &self,
+        header: Option<Doc<'a>>,
+        stmts: &[Stmt],
+        tail: Option<&BlockTail>,
+    ) -> Vec<Doc<'a>> {
+        let mut docs: Vec<_> = header.into_iter().collect();
+        docs.extend(stmts.iter().map(|stmt| self.stmt(stmt)));
+        if let Some(tail) = tail {
+            docs.push(self.form("tail", [self.expr(&tail.expr)]));
+        }
+        docs
+    }
+
+    fn block(&self, block: &Block) -> Doc<'a> {
+        let children = self.body(
+            self.attrs(&block.attributes),
+            &block.stmts,
+            block.tail.as_deref(),
+        );
+        self.section("block", children)
+    }
+
+    fn module(&self, module: &Module) -> Doc<'a> {
+        let env = module.file_env.as_ref().map(|header| {
+            self.form(
+                "file-env",
+                header.entries.iter().map(|entry| self.env_path(entry)),
+            )
+        });
+        let children = self.body(env, &module.stmts, module.tail.as_deref());
+        self.section("module", children)
     }
 }
 
-impl Pretty for Module {
-    fn to_doc<'a, D>(&self, alloc: &'a D, ctx: &PrintContext<'a>) -> DocBuilder<'a, D>
-    where
-        D: DocAllocator<'a>,
-        D::Doc: Clone,
-    {
-        let header = self
-            .file_env
-            .iter()
-            .map(|file| wrap_list(alloc, ctx, "@![", &file.entries, "]"));
-        let statements = self.stmts.iter().map(|stmt| stmt.to_doc(alloc, ctx));
-        let tail = self.tail.iter().map(|tail| tail.to_doc(alloc, ctx));
-        alloc.intersperse(header.chain(statements).chain(tail), alloc.hardline())
+// The AST keeps the source token, including quotes. Escape its contents
+// once, leaving interpretation of Kuai escape sequences to semantic lowering.
+fn string_token(raw: &str) -> String {
+    let body = raw
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .expect("string token includes both quotes");
+    let mut s = String::from("\"");
+    for c in body.chars() {
+        match c {
+            '"' => s.push_str("\\\""),
+            '\\' => s.push_str("\\\\"),
+            '\n' => s.push_str("\\n"),
+            '\r' => s.push_str("\\r"),
+            '\t' => s.push_str("\\t"),
+            c if c.is_control() => write!(s, "\\u{:04x}", c as u32).unwrap(),
+            c => s.push(c),
+        }
     }
+    s.push('"');
+    s
 }
 
 /// Show grammar nodes and token spellings with absolute UTF-8 byte offsets.
@@ -861,16 +536,4 @@ pub fn print_cst(root: Node<'_>) -> String {
         }
     }
     out
-}
-
-pub fn print_ast(ast: &Module, interner: &Interner) -> String {
-    let arena = Arena::new();
-    let ctx = PrintContext { interner };
-    let doc = ast.to_doc(&arena, &ctx);
-    let mut output = Vec::new();
-    let res = doc.1.render(80, &mut output);
-    match res {
-        Ok(_) => String::from_utf8(output).unwrap_or_else(|_| "<invalid utf8>".to_string()),
-        Err(_) => "<rendering error>".to_string(),
-    }
 }

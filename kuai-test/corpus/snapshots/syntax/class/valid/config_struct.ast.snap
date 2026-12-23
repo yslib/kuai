@@ -2,7 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/class/valid/config_struct.ku
 ---
-(<struct> [@module_attribute(version = (<str> "\"1.0\""))] Config <(<generic> T)>
-  (<field> value: (<type> T))
-  (<field> enabled: <bool>)
-)
+(module
+  (attributed
+    (attrs (attr (path module_attribute) (args (arg version "1.0"))))
+    (struct Config (generics T) (field value T) (field enabled bool))))

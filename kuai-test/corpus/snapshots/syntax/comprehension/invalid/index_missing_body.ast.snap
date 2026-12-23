@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_missing_body.ku
 ---
-(<let> x = (<index> A [(<generator> <error> | [(<in> i I)])]))
-(<let> survived: <i32> = (<i64> 1))
+(module
+  (let x (index A (generator (error expr) (in i I))))
+  (let survived (type i32) 1))

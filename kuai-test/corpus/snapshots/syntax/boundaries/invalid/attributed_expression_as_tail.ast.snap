@@ -2,7 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/attributed_expression_as_tail.ku
 ---
-(<let> a = (<block>
-  (<attributed> [@A] <stmt_error>)
-))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let a (block (attributed (attrs (attr (path A))) (error stmt))))
+  (func next (params) (block)))

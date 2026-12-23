@@ -2,21 +2,32 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/valid/generator_types.ku
 ---
-(<let> g: (<generator_type> <f32> | [K]) = (<generator> (<index> a [k]) | [(<in> k K)]))
-(<let> xs: (<generator_type> (<type> Pixel) | _) = (<generator> p | [(<in> p pixels)]))
-(<let> kept: (<generator_type> <f32> | [_]) = (<generator> x | [(<in> x a), (<filter> (<>> x,
-(<i64> 0)))]))
-(<let> tiles: (<generator_type> (<tensor> <f32> [M, N]) | [_, (</> (<+> K,
-(<i64> 1)), (<i64> 2))]))
-(<let> pairs: (<generator_type> (<tuple_type> <f32>, (<type> index <(<type> N)>)) | [N]) = (<generator> (<tuple> x, i) | [(<in> (<tuple> i, x) (<call> entries (a)))]))
-(<let> nested: (<type> Wrapper <(<generator_type> (<type> T) | [..F, N])>))
-(<let> single: (<generator_type> (<tuple_type> (<type> T)) | []))
-(<let> zero: (<generator_type> (<type> T) | [(<i64> 0)]))
-(<let> out: (<tensor> (<type> T) [..F, ..C]))
-(<let> middle: (<tensor> (<type> T) [M, ..F, N]))
-(<func> (<proto> forward <(<generic> T), (<generic> F: (<type> Frame))> ((<param> x: (<generator_type> (<type> T) | F))) -> (<generator_type> (<type> T) | F)) (<block>
-  (<return> x)
-))
-(<func> (<proto> total ((<param> x: (<generator_type> <f32> | _))) -> <f32>) (<block>
-  (<return> (<call> reduce (add, (<f64> 0), x)))
-))
+(module
+  (let g (type (generator-type f32 (axes K))) (generator (index a k) (in k K)))
+  (let xs (type (generator-type Pixel (wildcard))) (generator p (in p pixels)))
+  (let kept
+    (type (generator-type f32 (axes (hole))))
+    (generator x (in x a) (filter (> x 0))))
+  (let tiles
+    (type
+      (generator-type
+        (tensor-type f32 (axes M N))
+        (axes (hole) (/ (+ K 1) 2)))))
+  (let pairs
+    (type (generator-type (tuple-type f32 (apply-type index N)) (axes N)))
+    (generator (tuple x i) (in (tuple i x) (call entries a))))
+  (let nested
+    (type (apply-type Wrapper (generator-type T (axes (splice F) N)))))
+  (let single (type (generator-type (tuple-type T) (axes))))
+  (let zero (type (generator-type T (axes 0))))
+  (let out (type (tensor-type T (axes (splice F) (splice C)))))
+  (let middle (type (tensor-type T (axes M (splice F) N))))
+  (func forward
+    (generics T (generic F (bound Frame)))
+    (params (param x (generator-type T F)))
+    (returns (generator-type T F))
+    (block (return x)))
+  (func total
+    (params (param x (generator-type f32 (wildcard))))
+    (returns f32)
+    (block (return (call reduce add 0.0 x)))))

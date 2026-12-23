@@ -2,7 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/local_environment.ku
 ---
-(<let> a = (<block>
-  (<env> E [])
-))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let a (block (env E)))
+  (func next (params) (block)))

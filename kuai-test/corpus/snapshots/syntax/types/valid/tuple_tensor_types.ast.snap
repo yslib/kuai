@@ -2,19 +2,46 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/valid/tuple_tensor_types.ku
 ---
-(<struct> Samples <(<generic> M), (<generic> N)>
-  (<field> points: (<tensor> (<tuple_type> <i32>, <i64>) [M, N]))
-  (<field> data: (<tensor> (<tuple_type> <f32>, <bool>) [M, N]))
-)
-(<func> (<proto> use_table <(<generic> M), (<generic> N), (<generic> T: (<type> Atom)), (<generic> U), (<generic> V), (<generic> F: (<type> Frame)), (<generic> C: (<type> Shape)), (<generic> P = (<tensor> (<tuple_type> <i32>, <i64>) [N]))> ((<param> points: (<tensor> (<tuple_type> <i32>, <i64>) [N])), (<param> next: <i32>)) -> (<tensor> (<tuple_type> <i32>, <i64>) [N])) (<block>
-  (<let> a: (<tensor> (<tuple_type> (<type> T)) []))
-  (<let> b: (<tensor> (<tuple_type> (<type> T), (<type> U)) [(<i64> 0)]))
-  (<let> c: (<tensor> (<tuple_type> (<tuple_type> (<type> T), (<type> U)), (<type> V)) [_, ..F, (</> (<+> N,
-  (<i64> 1)), (<i64> 2))]))
-  (<let> d: (<tuple_type> (<tensor> (<type> T) [N]), (<tensor> (<type> U) [N])))
-  (<let> e: (<generator_type> (<tensor> (<tuple_type> (<type> T), (<type> U)) [N]) | F))
-  (<let> f: (<tensor> (<type> Box <(<tensor> (<tuple_type> (<type> T), (<type> U)) [..F])>) [N]))
-  (<let> g: (<generator_type> (<tuple_type> (<type> T), (<type> U)) | [..F, ..C]))
-  (<let> h: (<tensor> (<tuple_type> <i32>, <i64>, (<type> u64)) [M, N]))
-  (<tail> (<call> convert <(<tensor> (<tuple_type> <i32>, <i64>) [N])> (points)))
-))
+(module
+  (struct Samples
+    (generics M N)
+    (field points (tensor-type (tuple-type i32 i64) (axes M N)))
+    (field data (tensor-type (tuple-type f32 bool) (axes M N))))
+  (func use_table
+    (generics
+      M
+      N
+      (generic T (bound Atom))
+      U
+      V
+      (generic F (bound Frame))
+      (generic C (bound Shape))
+      (generic P (default (tensor-type (tuple-type i32 i64) (axes N)))))
+    (params
+      (param points (tensor-type (tuple-type i32 i64) (axes N)))
+      (param next i32))
+    (returns (tensor-type (tuple-type i32 i64) (axes N)))
+    (block
+      (let a (type (tensor-type (tuple-type T) (axes))))
+      (let b (type (tensor-type (tuple-type T U) (axes 0))))
+      (let c
+        (type
+          (tensor-type
+            (tuple-type (tuple-type T U) V)
+            (axes (hole) (splice F) (/ (+ N 1) 2)))))
+      (let d
+        (type (tuple-type (tensor-type T (axes N)) (tensor-type U (axes N)))))
+      (let e (type (generator-type (tensor-type (tuple-type T U) (axes N)) F)))
+      (let f
+        (type
+          (tensor-type
+            (apply-type Box (tensor-type (tuple-type T U) (axes (splice F))))
+            (axes N))))
+      (let g
+        (type (generator-type (tuple-type T U) (axes (splice F) (splice C)))))
+      (let h (type (tensor-type (tuple-type i32 i64 u64) (axes M N))))
+      (tail
+        (call
+          convert
+          (type-args (tensor-type (tuple-type i32 i64) (axes N)))
+          points)))))

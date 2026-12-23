@@ -2,9 +2,16 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/where_multiline.ku
 ---
-(<func> (<proto> tile <(<generic> N: (<type> Dim))> ((<param> x: (<tensor> <f32> [N]))) -> (<tensor> <f32> [(<%> N,
-(<i64> 16))]) (<where> [(<*> (<+> N, (<i64> 1)), (<i64> 2)) <= M, (<%> (</> N,
-(<i64> 2)), (<i64> 4)) == (<+> K,
-(<i64> 1)), (<i64> 0) < N, M != (<i64> 0), N >= K, N > (<i64> 0)])) (<block>
-  (<tail> x)
-))
+(module
+  (func tile
+    (generics (generic N (bound Dim)))
+    (params (param x (tensor-type f32 (axes N))))
+    (returns (tensor-type f32 (axes (% N 16))))
+    (where
+      (<= (* (+ N 1) 2) M)
+      (== (% (/ N 2) 4) (+ K 1))
+      (< 0 N)
+      (!= M 0)
+      (>= N K)
+      (> N 0))
+    (block (tail x))))

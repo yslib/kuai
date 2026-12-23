@@ -2,14 +2,24 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/conditional/valid/comprehension.ku
 ---
-(<let> lower = (<comprehension> (<conditional> (<index> A [i, j]) if (<>=> i, j)
-else (<i64> 0)) | [(<in> i N), (<in> j N)]))
-(<let> band = (<comprehension> (<conditional> (<i64> 2) if (<==> i, j)
-else (<conditional> (<i64> -1) if (<==> (<call> abs ((<-> i, j))), (<i64> 1))
-else (<i64> 0))) | [(<in> i N), (<in> j N)]))
-(<call> sum ((<generator> (<conditional> (<index> A [(<-> i, (<i64> 1))])
-if (<>> i, (<i64> 0))
-else (<i64> 0)) | [(<in> i I), (<filter> (<call> valid (i)))])))
-(<comprehension> v | [(<in> x (<conditional> X if p
-else Y)), (<let> v = (<conditional> x if (<>> x, (<i64> 0))
-else (<i64> 0))), (<filter> (<>> v, (<i64> 1)))])
+(module
+  (let lower
+    (comprehension (if-expr (>= i j) (index A i j) 0) (in i N) (in j N)))
+  (let band
+    (comprehension
+      (if-expr (== i j) 2 (if-expr (== (call abs (- i j)) 1) -1 0))
+      (in i N)
+      (in j N)))
+  (semi
+    (call
+      sum
+      (generator
+        (if-expr (> i 0) (index A (- i 1)) 0)
+        (in i I)
+        (filter (call valid i)))))
+  (semi
+    (comprehension
+      v
+      (in x (if-expr p X Y))
+      (let v (if-expr (> x 0) x 0))
+      (filter (> v 1)))))

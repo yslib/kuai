@@ -2,8 +2,13 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/forward.ku
 ---
-(<func> [@kernel(threads = (<i64> 256))] (<proto> forward ((<param> input: (<tensor> <f32> [B, C, H, W]))) -> (<tensor> <f32> [B, C, H, W])) (<block>
-  (<set> factor = [(<f64> 0.5), (<f64> 0.5), (<f64> 0.5)])
-  (<set> result = (<*> (<dot> input, nchw), factor))
-  (<return> result)
-))
+(module
+  (attributed
+    (attrs (attr (path kernel) (args (arg threads 256))))
+    (func forward
+      (params (param input (tensor-type f32 (axes B C H W))))
+      (returns (tensor-type f32 (axes B C H W)))
+      (block
+        (set factor (tensor (row 0.5 0.5 0.5)))
+        (set result (* (member input nchw) factor))
+        (return result)))))

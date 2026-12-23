@@ -1,0 +1,13 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/block_tails.ku
+---
+(module
+  (func discard (params) (block (semi x)))
+  (func value (params) (block (tail x)))
+  (func nested
+    (params)
+    (block
+      (stmt (block (tail x)))
+      (semi (block (tail x)))
+      (tail (block (tail x))))))

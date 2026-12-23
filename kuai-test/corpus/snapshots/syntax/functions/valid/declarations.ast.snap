@@ -2,10 +2,13 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/declarations.ku
 ---
-(<func> (<proto> plain ((<param> x: <i64>))))
-(<func> [@intrinsic((<str> "\"print\""))] (<proto> print ((<param> value: (<type> Any)))))
-(<func> [@extern((<str> "\"host_emit\""))] (<proto> emit ((<param> value: (<type> Any)))))
-(<func> (<proto> defined ()) (<block>
-  (<return> (<i64> 1))
-))
-(<call> print ((<i64> 1)))
+(module
+  (func plain (params (param x i64)))
+  (attributed
+    (attrs (attr (path intrinsic) (args "print")))
+    (func print (params (param value Any))))
+  (attributed
+    (attrs (attr (path extern) (args "host_emit")))
+    (func emit (params (param value Any))))
+  (func defined (params) (block (return 1)))
+  (semi (call print 1)))

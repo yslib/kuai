@@ -2,11 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/class/valid/struct_decl.ku
 ---
-(<struct> Point
-  (<field> x: <f32>)
-  (<field> y: <f32>)
-)
-(<struct> Container <(<generic> T)>
-  (<field> value: (<type> T))
-  (<field> count: <i32>)
-)
+(module
+  (struct Point (field x f32) (field y f32))
+  (struct Container (generics T) (field value T) (field count i32)))

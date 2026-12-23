@@ -1,0 +1,11 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/functions/valid/attribute_forms.ku
+---
+(module
+  (attributed (attrs (attr (path a))) (func first (params)))
+  (attributed (attrs (attr (path a) (args))) (func second (params)))
+  (attributed
+    (attrs (group (attr (path a)) (attr (path b))))
+    (func third (params)))
+  (attributed (attrs (attr (path a)) (attr (path b))) (func fourth (params))))

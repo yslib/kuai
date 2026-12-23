@@ -1,0 +1,6 @@
+let numbers = (1, 1.0, -0.0, -2.5, true, false);
+let greeting = "中文🐾";
+let quoted = "foo\\bar\"baz";
+let escaped = "a\nb";
+let multiline = "a
+b";

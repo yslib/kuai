@@ -2,6 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/class/invalid/missing_struct_body.ku
 ---
-(<struct> Point
-
-)
+(module (struct Point))

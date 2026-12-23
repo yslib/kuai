@@ -2,5 +2,10 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_lhs.ku
 ---
-(<func> (<proto> f () (<where> [<error>, N < (<i64> 5)])))
-(<func> (<proto> survived ()) (<block>))
+(module
+  (func f
+    (params)
+    (where
+      (error constraint)
+      (< N 5)))
+  (func survived (params) (block)))

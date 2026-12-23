@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/valid/crlf_line_endings.ku
 ---
-(<let> x = (<i64> 1))
-(<return> x)
+(module
+  (let x 1)
+  (return x))

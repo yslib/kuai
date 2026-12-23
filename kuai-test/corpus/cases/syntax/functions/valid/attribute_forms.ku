@@ -1,0 +1,4 @@
+@a func first();
+@a() func second();
+@[a, b] func third();
+@a @b func fourth();

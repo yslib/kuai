@@ -2,14 +2,11 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/conditional/valid/ordinary.ku
 ---
-(<let> x = (<conditional> a if cond else b))
-(<call> f ((<conditional> x if p else y), index = (<conditional> i
-if (<call> valid (i)) else (<i64> 0))))
-(<index> A [(<conditional> i if (<>=> i, (<i64> 0)) else (<i64> 0)), j])
-(<if> ready (<block>
-  (<return> (<conditional> x if p else y))
-) (<if> retry (<block>
-  (<set> x = (<conditional> (<negate> a) if q else b))
-) (<block>
-  (<return> (<i64> 0))
-)))
+(module
+  (let x (if-expr cond a b))
+  (semi (call f (if-expr p x y) (arg index (if-expr (call valid i) i 0))))
+  (semi (index A (if-expr (>= i 0) i 0) j))
+  (if
+    ready
+    (block (return (if-expr p x y)))
+    (if retry (block (set x (if-expr q (- a) b))) (block (return 0)))))

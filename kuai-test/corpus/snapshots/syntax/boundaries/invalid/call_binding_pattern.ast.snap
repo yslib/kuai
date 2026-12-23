@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/call_binding_pattern.ku
 ---
-(<let> a = (<comprehension> x | [<error>]))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let a (comprehension x (error qualifier)))
+  (func next (params) (block)))

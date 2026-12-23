@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/invalid/unclosed_index_semicolon.ku
 ---
-(<return> (<index> x [(<i64> 1)]))
+(module (return (index x 1)))

@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/valid/return_stmt.ku
 ---
-(<return> (<+> x, y))
+(module (return (+ x y)))

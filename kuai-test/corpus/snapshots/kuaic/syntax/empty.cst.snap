@@ -1,0 +1,6 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/kuaic/syntax/empty.ku
+---
+Module@0..38
+  Comment@0..37 "// A comment leaves the module empty."

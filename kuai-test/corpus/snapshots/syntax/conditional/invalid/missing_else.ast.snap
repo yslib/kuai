@@ -2,7 +2,8 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/conditional/invalid/missing_else.ku
 ---
-(<let> x = (<conditional> a if p else <error>))
-(<comprehension> (<conditional> x if p else <error>) | [(<in> i I)])
-(<call> f ((<conditional> a if p else <error>), b))
-(<let> next = (<conditional> a if p else b))
+(module
+  (let x (if-expr p a (error expr)))
+  (semi (comprehension (if-expr p x (error expr)) (in i I)))
+  (semi (call f (if-expr p a (error expr)) b))
+  (let next (if-expr p a b)))

@@ -2,4 +2,12 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/heavy_compute.ku
 ---
-(<func> [@gpu, @kernel(threads = (<i64> 128)), @unroll(factor = (<i64> 4))] (<proto> heavy_compute ((<param> data: (<tensor> <f32> [N])))) (<block>))
+(module
+  (attributed
+    (attrs
+      (attr (path gpu))
+      (attr (path kernel) (args (arg threads 128)))
+      (attr (path unroll) (args (arg factor 4))))
+    (func heavy_compute
+      (params (param data (tensor-type f32 (axes N))))
+      (block))))

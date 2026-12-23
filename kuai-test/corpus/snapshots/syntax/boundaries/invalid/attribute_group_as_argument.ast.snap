@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/attribute_group_as_argument.ku
 ---
-(<call> f (<error>))
-(<func> (<proto> next ()) (<block>))
+(module
+  (semi (call f (error expr)))
+  (func next (params) (block)))

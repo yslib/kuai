@@ -139,9 +139,7 @@ impl Compiler {
                 let mut context = Context::new();
                 ast(parsed, &mut context).map(|ast| {
                     let mut text = pretty::print_ast(&ast, &context.interner);
-                    if !text.is_empty() {
-                        text.push('\n');
-                    }
+                    text.push('\n');
                     text
                 })
             }

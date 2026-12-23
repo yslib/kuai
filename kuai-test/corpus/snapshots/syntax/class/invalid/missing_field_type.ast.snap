@@ -2,6 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/class/invalid/missing_field_type.ku
 ---
-(<struct> Point
-  (<field> y: <i32>)
-)
+(module (struct Point (field y i32)))

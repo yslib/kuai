@@ -1,0 +1,7 @@
+func discard() { x; }
+func value() { x }
+func nested() {
+    { x }
+    { x };
+    { x }
+}

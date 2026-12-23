@@ -90,17 +90,17 @@ macro_rules! define_operators {
         }
 
         impl BinaryOp {
-            pub(crate) fn pretty_label(self) -> &'static str {
+            pub(crate) fn symbol(self) -> &'static str {
                 match self {
-                    $($( $( Self::$binary => concat!("<", $symbol, ">"), )? )?)*
+                    $($( $( Self::$binary => $symbol, )? )?)*
                 }
             }
         }
 
         impl DimBinaryOp {
-            pub(crate) fn pretty_label(self) -> &'static str {
+            pub(crate) fn symbol(self) -> &'static str {
                 match self {
-                    $($( $( Self::$dim => concat!("<", $symbol, ">"), )? )?)*
+                    $($( $( Self::$dim => $symbol, )? )?)*
                 }
             }
         }

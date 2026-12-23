@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_missing_splice_name.ku
 ---
-(<let> x: (<tensor> (<type> T) [<error>]))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let x (type (tensor-type T (axes (error axis)))))
+  (func next (params) (block)))

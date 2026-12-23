@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/missing_expression_semicolon.ku
 ---
-<stmt_error>
-(<func> (<proto> next ()) (<block>))
+(module
+  (error stmt)
+  (func next (params) (block)))

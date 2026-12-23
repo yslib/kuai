@@ -2,4 +2,4 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/empty_qualifiers.ku
 ---
-(<comprehension> x | [])
+(module (semi (comprehension x)))

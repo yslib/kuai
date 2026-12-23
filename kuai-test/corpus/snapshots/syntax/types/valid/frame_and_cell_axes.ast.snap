@@ -2,7 +2,12 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/valid/frame_and_cell_axes.ku
 ---
-(<let> scalars: (<generator_type> <f32> | [M, N]) = (<generator> (<index> A [i, j]) | [(<in> i M), (<in> j N)]))
-(<let> vectors: (<generator_type> (<tensor> <f32> [N]) | [M]) = (<generator> r | [(<in> r (<call> rows (A)))]))
-(<let> a: (<tensor> <f32> [M, N]) = (<comprehension> x | [(<in> x scalars)]))
-(<let> b: (<tensor> <f32> [M, N]) = (<comprehension> v | [(<in> v vectors)]))
+(module
+  (let scalars
+    (type (generator-type f32 (axes M N)))
+    (generator (index A i j) (in i M) (in j N)))
+  (let vectors
+    (type (generator-type (tensor-type f32 (axes N)) (axes M)))
+    (generator r (in r (call rows A))))
+  (let a (type (tensor-type f32 (axes M N))) (comprehension x (in x scalars)))
+  (let b (type (tensor-type f32 (axes M N))) (comprehension v (in v vectors))))

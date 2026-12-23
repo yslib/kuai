@@ -2,6 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/invalid/index_separator.ku
 ---
-(<index> A [(<conditional> i if p else (<i64> 0))])
-(<comprehension> (<index> A [i, k]) | [(<in> i I)])
-(<let> next = (<index> A [(<conditional> i if p else (<i64> 0)), j]))
+(module
+  (semi (index A (if-expr p i 0)))
+  (semi (comprehension (index A i k) (in i I)))
+  (let next (index A (if-expr p i 0) j)))

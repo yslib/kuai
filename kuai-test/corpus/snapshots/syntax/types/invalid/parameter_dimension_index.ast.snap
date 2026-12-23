@@ -2,4 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_dimension_index.ku
 ---
-(<func> (<proto> f ((<param> x: (<tensor> (<type> T) [x, N])), (<param> next: <i32>))) (<block>))
+(module
+  (func f
+    (params (param x (tensor-type T (axes x N))) (param next i32))
+    (block)))

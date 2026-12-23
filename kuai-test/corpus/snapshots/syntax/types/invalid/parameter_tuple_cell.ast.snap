@@ -2,4 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/parameter_tuple_cell.ku
 ---
-(<func> (<proto> f ((<param> x: (<tuple_type> (<type> K), (<type> V), <type_error>)), (<param> next: <i32>))) (<block>))
+(module
+  (func f
+    (params (param x (tuple-type K V (error type))) (param next i32))
+    (block)))

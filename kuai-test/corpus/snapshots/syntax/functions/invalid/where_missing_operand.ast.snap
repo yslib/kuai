@@ -2,7 +2,11 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_missing_operand.ku
 ---
-(<func> (<proto> f () (<where> [<error>, K == (<i64> 4)])) (<block>
-  (<call> use (K))
-))
-(<func> (<proto> survived ()) (<block>))
+(module
+  (func f
+    (params)
+    (where
+      (error constraint)
+      (== K 4))
+    (block (semi (call use K))))
+  (func survived (params) (block)))

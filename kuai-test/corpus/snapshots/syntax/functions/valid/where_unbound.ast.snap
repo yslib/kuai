@@ -2,4 +2,8 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/where_unbound.ku
 ---
-(<func> (<proto> f ((<param> x: (<tensor> <f32> [N]))) -> (<tensor> <f32> [M]) (<where> [M >= N])))
+(module
+  (func f
+    (params (param x (tensor-type f32 (axes N))))
+    (returns (tensor-type f32 (axes M)))
+    (where (>= M N))))

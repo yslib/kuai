@@ -2,4 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/kernel_compute.ku
 ---
-(<func> [@kernel(threads = (<i64> 256))] (<proto> compute ()) (<block>))
+(module
+  (attributed
+    (attrs (attr (path kernel) (args (arg threads 256))))
+    (func compute (params) (block))))

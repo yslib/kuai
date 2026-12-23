@@ -1,0 +1,2 @@
+# Syntax diagnostics use byte offsets. Literal newlines are part of the AST.
+syntax/**/*.ku text eol=lf

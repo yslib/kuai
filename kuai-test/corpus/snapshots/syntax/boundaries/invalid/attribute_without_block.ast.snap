@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/boundaries/invalid/attribute_without_block.ku
 ---
-(<let> a = <error>)
-(<func> (<proto> next ()) (<block>))
+(module
+  (let a (error expr))
+  (func next (params) (block)))

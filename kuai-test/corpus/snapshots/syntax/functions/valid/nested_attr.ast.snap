@@ -2,4 +2,12 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/nested_attr.ku
 ---
-(<func> [@optimize(level = (<i64> 2)), @kernel(a = @inline, b = @unroll(factor = (<i64> 2)))] (<proto> foo ()) (<block>))
+(module
+  (attributed
+    (attrs
+      (attr (path optimize) (args (arg level 2)))
+      (attr (path kernel)
+        (args
+          (arg a (attr (path inline)))
+          (arg b (attr (path unroll) (args (arg factor 2)))))))
+    (func foo (params) (block))))

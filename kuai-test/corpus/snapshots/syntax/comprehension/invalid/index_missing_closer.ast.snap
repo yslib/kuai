@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/comprehension/invalid/index_missing_closer.ku
 ---
-(<let> x = (<index> A [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) ps)])]))
-(<let> survived: <i32> = (<i64> 1))
+(module
+  (let x (index A (generator (tuple i j) (in (tuple i j) ps))))
+  (let survived (type i32) 1))

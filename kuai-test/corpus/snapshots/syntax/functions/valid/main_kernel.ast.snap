@@ -2,9 +2,19 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/main_kernel.ku
 ---
-(<func> [@kernel(threads = (<i64> 256)), @optimize(level = (<i64> 3))] (<proto> main_kernel <(<generic> T: (<type> Numeric))> ((<param> input: (<tensor> (<type> T) [N, M])), (<param> config: (<type> Config <(<type> T)>))) -> (<tensor> (<type> T) [N, M])) (<block>
-  (<set> temp = (<call> helper ((<index> input [(<i64> 0), (<i64> 0)]))))
-  (<set> result = (<*> (<dot> input, xy), temp))
-  (<for> a (<range> (<i64> 0)..(<i64> 1) step (<i64> 5)) (<block>))
-  (<return> result)
-))
+(module
+  (attributed
+    (attrs
+      (attr (path kernel) (args (arg threads 256)))
+      (attr (path optimize) (args (arg level 3))))
+    (func main_kernel
+      (generics (generic T (bound Numeric)))
+      (params
+        (param input (tensor-type T (axes N M)))
+        (param config (apply-type Config T)))
+      (returns (tensor-type T (axes N M)))
+      (block
+        (set temp (call helper (index input 0 0)))
+        (set result (* (member input xy) temp))
+        (for a (range 0 1 (step 5)) (block))
+        (return result)))))

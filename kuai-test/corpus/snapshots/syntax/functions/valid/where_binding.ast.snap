@@ -2,12 +2,28 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/valid/where_binding.ku
 ---
-(<func> (<proto> good ((<param> x: (<tensor> <f32> [N]))) -> (<tensor> <f32> [(<+> N,
-(<i64> 1))]) (<where> [N > (<i64> 0)])))
-(<func> (<proto> unknown ((<param> x: (<tensor> <f32> [N]))) -> (<tensor> <f32> [M]) (<where> [M > N])))
-(<func> (<proto> inverse ((<param> x: (<tensor> <f32> [(<*> (<i64> 2),
-N)]))) -> (<tensor> <f32> [N]) (<where> [N > (<i64> 0)])))
-(<func> (<proto> explicit <(<generic> N: (<type> Dim))> ((<param> x: (<tensor> <f32> [(<*> (<i64> 2),
-N)]))) -> (<tensor> <f32> [N]) (<where> [N > (<i64> 0)])))
-(<func> [@intrinsic((<str> "\"foo\""))] (<proto> constrain ((<param> x: (<tensor> (<type> T) [..F, N]))) (<where> [(<%> N,
-(<i64> 0)) == (<i64> 0), (<%> N, (<i64> 0)) == (<i64> 0)])))
+(module
+  (func good
+    (params (param x (tensor-type f32 (axes N))))
+    (returns (tensor-type f32 (axes (+ N 1))))
+    (where (> N 0)))
+  (func unknown
+    (params (param x (tensor-type f32 (axes N))))
+    (returns (tensor-type f32 (axes M)))
+    (where (> M N)))
+  (func inverse
+    (params (param x (tensor-type f32 (axes (* 2 N)))))
+    (returns (tensor-type f32 (axes N)))
+    (where (> N 0)))
+  (func explicit
+    (generics (generic N (bound Dim)))
+    (params (param x (tensor-type f32 (axes (* 2 N)))))
+    (returns (tensor-type f32 (axes N)))
+    (where (> N 0)))
+  (attributed
+    (attrs (attr (path intrinsic) (args "foo")))
+    (func constrain
+      (params (param x (tensor-type T (axes (splice F) N))))
+      (where
+        (== (% N 0) 0)
+        (== (% N 0) 0)))))

@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_splice_operand.ku
 ---
-(<let> x: (<tensor> (<type> T) [(<+> N, <error>)]))
-(<func> (<proto> next ()) (<block>))
+(module
+  (let x (type (tensor-type T (axes (+ N (error dim))))))
+  (func next (params) (block)))

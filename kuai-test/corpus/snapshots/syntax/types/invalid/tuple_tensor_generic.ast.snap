@@ -2,5 +2,10 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_generic.ku
 ---
-(<func> (<proto> f ((<param> p: (<type> Box <(<tensor> (<tuple_type> (<type> I), (<type> J)) [M])>)), (<param> next: <i32>))) (<block>))
-(<let> survived: <i32> = (<i64> 1))
+(module
+  (func f
+    (params
+      (param p (apply-type Box (tensor-type (tuple-type I J) (axes M))))
+      (param next i32))
+    (block))
+  (let survived (type i32) 1))

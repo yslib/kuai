@@ -1,5 +1,7 @@
 use std::fmt::Write;
 use std::path::Path;
+use syntax::cst;
+use syntax::lexer::Token;
 use syntax::name::Interner;
 use syntax::parser::Parser;
 use syntax::pretty::print_ast;
@@ -16,15 +18,28 @@ fn valid_ast(path: &Path, input: &str) -> String {
     print_ast(&result.output.unwrap(), &interner)
 }
 
+// A line break inside a string literal is part of its value.
+fn with_crlf(input: &str) -> String {
+    let tree = cst::parse(input).output.unwrap();
+    let mut text = String::new();
+    for token in tree.tokens() {
+        if token.kind() == Token::Whitespace {
+            text.push_str(&token.text().replace('\n', "\r\n"));
+        } else {
+            text.push_str(token.text());
+        }
+    }
+    text
+}
+
 #[test]
 fn test_parser() {
     kuai_test::cases("syntax", |path| {
-        // Diagnostics use byte ranges in the LF source stored in Git.
-        let input = kuai_test::read_case(path).replace("\r\n", "\n");
+        let input = kuai_test::read_case(path);
         let dir = path.parent().unwrap();
         if dir.ends_with("valid") {
             let ast = valid_ast(path, &input);
-            let crlf = input.replace('\n', "\r\n");
+            let crlf = with_crlf(&input);
             assert_eq!(
                 valid_ast(path, &crlf),
                 ast,
@@ -53,18 +68,7 @@ fn test_parser() {
             let module = result
                 .output
                 .unwrap_or_else(|| panic!("{} lost the recovered module", path.display()));
-            let mut recovered = String::new();
-            for line in print_ast(&module, &interner).lines() {
-                // Empty field lists can leave an indented blank line.
-                if !line.trim().is_empty() {
-                    recovered.push_str(line);
-                }
-                recovered.push('\n');
-            }
-            if recovered.is_empty() {
-                recovered.push_str("<empty module>");
-            }
-            kuai_test::snapshot(path, "ast", &recovered);
+            kuai_test::snapshot(path, "ast", &print_ast(&module, &interner));
         } else {
             panic!("expected a valid/ or invalid/ case, got {}", path.display());
         }

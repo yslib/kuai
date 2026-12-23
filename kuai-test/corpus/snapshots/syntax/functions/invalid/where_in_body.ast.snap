@@ -2,7 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/functions/invalid/where_in_body.ku
 ---
-(<func> (<proto> f ()) (<block>
-  <stmt_error>
-))
-(<func> (<proto> survived ()) (<block>))
+(module
+  (func f (params) (block (error stmt)))
+  (func survived (params) (block)))

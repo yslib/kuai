@@ -2,6 +2,7 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/valid/dim_decl.ku
 ---
-(<dim_group> (<dim> M), (<dim> N))
-(<dim_group> (<dim> BLOCK_SIZE = (<i64> 32)))
-(<dim_group> (<dim> TILE_M: (<i64> 8) = (<i64> 64)))
+(module
+  (dims (dim M) (dim N))
+  (dims (dim BLOCK_SIZE 32))
+  (dims (dim TILE_M (bound 8) 64)))

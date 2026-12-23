@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/tuple_tensor_invalid_splice.ku
 ---
-(<let> x: (<tensor> (<tuple_type> (<type> I), (<type> J)) [<error>]))
-(<let> survived: <i32> = (<i64> 1))
+(module
+  (let x (type (tensor-type (tuple-type I J) (axes (error axis)))))
+  (let survived (type i32) 1))

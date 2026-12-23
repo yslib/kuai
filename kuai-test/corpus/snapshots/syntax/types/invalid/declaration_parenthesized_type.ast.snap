@@ -2,5 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/types/invalid/declaration_parenthesized_type.ku
 ---
-(<let> x: <type_error>)
-(<func> (<proto> next ()) (<block>))
+(module
+  (let x (type (error type)))
+  (func next (params) (block)))

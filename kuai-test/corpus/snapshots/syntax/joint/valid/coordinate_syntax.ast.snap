@@ -2,24 +2,33 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/joint/valid/coordinate_syntax.ku
 ---
-(<env> tools [(<spread> std::tensor)])
-(<func> [@tools] (<proto> demo <(<generic> T), (<generic> U), (<generic> F: (<type> Frame))> ((<param> a: (<tensor> (<type> T) [..F]))) -> <unit_type>) (<block>
-  (<let> any: (<generator_type> (<type> T) | _))
-  (<let> one: (<generator_type> (<type> T) | [_]))
-  (<let> named: (<generator_type> (<type> T) | F))
-  (<let> single_axis: (<generator_type> (<type> T) | [F]))
-  (<let> zero: (<generator_type> (<type> T) | []))
-  (<let> empty: (<generator_type> (<type> T) | [(<i64> 0)]))
-  (<let> xs: (<tensor> (<tuple_type> (<type> T), (<type> U)) [_width, .._axes, _]))
-  (<let> literal = [(<i64> 1), (<i64> 2); (<i64> 3), (<i64> 4)])
-  (<let> pair = (<tuple> i, j))
-  (<let> mixed = (<call> f ((<generator> x | [(<in> x X)]), y)))
-  (<let> lookup = (<index> A [i, j]))
-  (<let> singleton = (<index> A [(<tuple> i)]))
-  (<let> tail = (<index> A [i]))
-  (<let> no_items = (<index> A []))
-  (<let> result = (<block> [@[tools]]
-    (<tail> (<index> A [(<generator> (<tuple> i, j) | [(<in> (<tuple> i, j) pairs)])]))
-  ))
-  (<tail> <unit>)
-))
+(module
+  (env tools (spread (path std tensor)))
+  (attributed
+    (attrs (attr (path tools)))
+    (func demo
+      (generics T U (generic F (bound Frame)))
+      (params (param a (tensor-type T (axes (splice F)))))
+      (returns (unit-type))
+      (block
+        (let any (type (generator-type T (wildcard))))
+        (let one (type (generator-type T (axes (hole)))))
+        (let named (type (generator-type T F)))
+        (let single_axis (type (generator-type T (axes F))))
+        (let zero (type (generator-type T (axes))))
+        (let empty (type (generator-type T (axes 0))))
+        (let xs
+          (type
+            (tensor-type (tuple-type T U) (axes _width (splice _axes) (hole)))))
+        (let literal (tensor (row 1 2) (row 3 4)))
+        (let pair (tuple i j))
+        (let mixed (call f (generator x (in x X)) y))
+        (let lookup (index A i j))
+        (let singleton (index A (tuple i)))
+        (let tail (index A i))
+        (let no_items (index A))
+        (let result
+          (block
+            (attrs (group (attr (path tools))))
+            (tail (index A (generator (tuple i j) (in (tuple i j) pairs))))))
+        (tail (unit))))))
