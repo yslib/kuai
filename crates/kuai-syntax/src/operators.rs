@@ -22,6 +22,7 @@ macro_rules! operator_table {
             Slash       "/"  { infix(Product, Left) value Slash dim Div; }
             Percent     "%"  { infix(Product, Left) value Percent dim Rem; }
             Bang        "!"  { prefix Not(Prefix); }
+            Hash        "#"  { prefix ShapeOf(Prefix); }
             Power       "**" { infix(Power, Right) value Power; }
             Dot         "."  { postfix Member(Postfix); }
             DoubleColon "::" { postfix Qualified(Postfix); }
@@ -69,6 +70,7 @@ impl Associativity {
 pub(crate) enum Prefix {
     Negate,
     Not,
+    ShapeOf,
 }
 
 pub(crate) enum Tail {

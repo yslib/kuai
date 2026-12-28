@@ -356,8 +356,8 @@ impl Lowerer<'_, '_> {
                 return None;
             }
             S::Expr(expr) => H::Evaluate(self.expression(expr, span)?),
-            S::DimDecl(_) => {
-                self.error(span, "dim declarations are not supported yet");
+            S::ShapeLet { .. } => {
+                self.error(span, "shape destructuring is not supported yet");
                 return None;
             }
             S::Function(_) => {

@@ -115,7 +115,7 @@ impl Grammar<'_> {
     }
 
     fn synchronize_until(&mut self, stops: &[Token]) {
-        self.skip_nested_until(stops, &[Token::KwLet, Token::KwDim, Token::At, Token::Pipe]);
+        self.skip_nested_until(stops, &[Token::KwLet, Token::At, Token::Pipe]);
     }
 
     // A malformed member, unlike an expression, can contain an entire
@@ -250,22 +250,48 @@ impl Grammar<'_> {
         self.complete(list, K::Parameters);
     }
 
-    fn parse_dim(&mut self) {
+    // Only a '[' immediately after 'let' starts a shape pattern. A type
+    // splice and a pattern rest have the same spelling but different roles.
+    fn parse_shape_pattern(&mut self) {
+        let pattern = self.mark();
         self.advance();
-        loop {
-            let decl = self.mark();
-            self.parse_identifier();
-            if self.eat(Token::Colon) {
-                self.parse_expr();
+        while self.current_token.is_some() && !self.check(Token::RBracket) {
+            let slot = self.mark();
+            let rest = self.eat(Token::DoubleDot);
+            let mut kind = if !self.check(Token::Identifier) || (rest && self.text() == "_") {
+                self.report_error(if rest {
+                    "Expected a rest name after '..'"
+                } else {
+                    "Expected a name, '_' or '..name' in shape pattern"
+                });
+                K::Error
+            } else if rest {
+                self.parse_identifier();
+                K::Rest
+            } else {
+                let hole = self.text() == "_";
+                self.advance();
+                if hole { K::Hole } else { K::Name }
+            };
+            if kind != K::Error
+                && !matches!(
+                    self.current_token,
+                    None | Some(Token::Comma | Token::RBracket | Token::Assign | Token::SemiColon)
+                )
+            {
+                self.report_error("Expected ',' or ']' after shape pattern slot");
+                kind = K::Error;
             }
-            if self.eat(Token::Assign) {
-                self.parse_expr();
+            if kind == K::Error {
+                self.synchronize_until(&[Token::Comma, Token::RBracket, Token::Assign]);
             }
-            self.complete(decl, K::Dimension);
+            self.complete(slot, kind);
             if !self.eat(Token::Comma) {
                 break;
             }
         }
+        self.expect(Token::RBracket, "Expected ']' after shape pattern");
+        self.complete(pattern, K::ShapePattern);
     }
 
     fn parse_stmt(&mut self, in_block: bool) {
@@ -310,19 +336,23 @@ impl Grammar<'_> {
             Some(Token::KwLet) => {
                 terminator = Some("Expected ';' at end of let statement");
                 self.advance();
-                self.parse_identifier();
-                if self.eat(Token::Colon) {
-                    self.parse_type_expr();
-                }
-                if self.eat(Token::Assign) {
-                    self.parse_expr();
+                if self.check(Token::LBracket) {
+                    self.parse_shape_pattern();
+                    if self.expect(Token::Assign, "Expected '=' after shape pattern") {
+                        self.parse_expr();
+                    } else {
+                        self.complete(self.mark(), K::Error);
+                    }
+                } else {
+                    self.parse_identifier();
+                    if self.eat(Token::Colon) {
+                        self.parse_type_expr();
+                    }
+                    if self.eat(Token::Assign) {
+                        self.parse_expr();
+                    }
                 }
                 K::Let
-            }
-            Some(Token::KwDim) => {
-                terminator = Some("Expected ';' after dim declaration");
-                self.parse_dim();
-                K::Dimensions
             }
             Some(Token::KwBreak) => {
                 self.advance();

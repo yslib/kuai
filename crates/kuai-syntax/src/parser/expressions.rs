@@ -106,26 +106,24 @@ impl Grammar<'_> {
         let mark = self.mark();
         if let Some((op, right_bp)) = self.current_token.as_ref().and_then(operators::prefix) {
             self.advance();
-            match op {
-                Prefix::Not => {
-                    self.parse_expr_bp(right_bp);
-                    self.complete(mark, K::Not);
-                }
-                Prefix::Negate => {
-                    // The magnitude of i64::MIN is valid only here.
-                    if self.check(Token::IntegerLiteral)
-                        && self.text() == "9223372036854775808"
-                        && self.peek() != Some(Token::Power)
-                    {
-                        let literal = self.mark();
-                        self.advance();
-                        self.complete(literal, K::Literal);
-                    } else {
-                        self.parse_expr_bp(right_bp);
-                    }
-                    self.complete(mark, K::Negate);
-                }
+            // Only a directly negated literal may use the magnitude of i64::MIN.
+            if matches!(op, Prefix::Negate)
+                && self.check(Token::IntegerLiteral)
+                && self.text() == "9223372036854775808"
+                && self.peek() != Some(Token::Power)
+            {
+                let literal = self.mark();
+                self.advance();
+                self.complete(literal, K::Literal);
+            } else {
+                self.parse_expr_bp(right_bp);
             }
+            let kind = match op {
+                Prefix::Not => K::Not,
+                Prefix::Negate => K::Negate,
+                Prefix::ShapeOf => K::ShapeOf,
+            };
+            self.complete(mark, kind);
             return Some(Form::Other);
         }
         match self.current_token {
@@ -232,7 +230,12 @@ impl Grammar<'_> {
             let begin = self.mark();
             let is_let = self.eat(Token::KwLet);
             let head_start = self.span().start;
-            let head = self.parse_expr();
+            let head = if is_let && self.check(Token::LBracket) {
+                self.parse_shape_pattern();
+                Form::Pattern
+            } else {
+                self.parse_expr()
+            };
             let kind = if is_let || self.check(Token::KwIn) {
                 if head != Form::Pattern {
                     let end = self.tree.span(self.end).start;

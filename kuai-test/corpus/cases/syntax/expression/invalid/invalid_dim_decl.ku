@@ -1,1 +1,2 @@
-dim M = ;
+dim M = 128;
+let dim = 128;

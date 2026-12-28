@@ -70,6 +70,7 @@ impl Lower<'_> {
                     _ => unreachable!("literal token"),
                 })
             }
+            K::ShapeOf => Expr::ShapeOf(Box::new(self.expr(node.child(0)))),
             K::Not => Expr::Not(Box::new(self.expr(node.child(0)))),
             K::Negate => {
                 let value = node.child(0);
@@ -118,8 +119,29 @@ impl Lower<'_> {
         }
     }
 
+    pub(super) fn shape_pattern(&mut self, node: Node<'_>) -> ShapePattern {
+        let slots = node
+            .children()
+            .map(|slot| match slot.kind() {
+                K::Name => ShapeSlot::Name(self.ident(slot)),
+                K::Hole => ShapeSlot::Hole(slot.span()),
+                K::Rest => ShapeSlot::Rest {
+                    name: self.ident(slot.child(0)),
+                    span: slot.span(),
+                },
+                K::Error => ShapeSlot::Error(slot.span()),
+                _ => unreachable!("shape pattern slot"),
+            })
+            .collect();
+        ShapePattern {
+            slots,
+            span: node.span(),
+        }
+    }
+
     fn pattern(&mut self, node: Node<'_>) -> Pattern {
         match node.kind() {
+            K::ShapePattern => Pattern::Shape(self.shape_pattern(node)),
             K::Parens => self.pattern(node.child(0)),
             K::Tuple => Pattern::Tuple(node.children().map(|n| self.pattern(n)).collect()),
             _ => Pattern::Name(self.ident(node)),

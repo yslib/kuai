@@ -1,0 +1,3 @@
+let [N+1, .._, .., C] = #x;
+let [H, W = #image;
+let next = (#image)[1];

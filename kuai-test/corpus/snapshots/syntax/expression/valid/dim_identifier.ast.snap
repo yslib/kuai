@@ -1,0 +1,8 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/expression/valid/dim_identifier.ku
+---
+(module
+  (let dim 32)
+  (let data (type (tensor-type f32 (axes dim))))
+  (func extent (params (param n dim)) (returns (tensor-type f32 (axes n)))))

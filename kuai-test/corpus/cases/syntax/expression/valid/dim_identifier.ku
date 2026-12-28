@@ -1,0 +1,3 @@
+let dim = 32;
+let data: f32[dim];
+func extent(n: dim) -> f32[n];

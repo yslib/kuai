@@ -277,20 +277,10 @@ impl Lower<'_> {
                 body: self.block(node.child(2)),
                 span,
             },
-            K::Dimensions => StmtImpl::DimDecl(
-                node.children()
-                    .map(|dim| DimDecl {
-                        name: self.ident(dim.child(0)),
-                        bound: dim
-                            .punctuation(Token::Colon)
-                            .map(|_| self.expr(dim.child(1))),
-                        value: dim
-                            .punctuation(Token::Assign)
-                            .map(|_| self.expr(dim.children().next_back().unwrap())),
-                        span: dim.span(),
-                    })
-                    .collect(),
-            ),
+            K::Let if node.child(0).kind() == K::ShapePattern => StmtImpl::ShapeLet {
+                pattern: self.shape_pattern(node.child(0)),
+                value: self.expr(node.child(1)),
+            },
             K::Let => StmtImpl::VarDecl(VarDecl {
                 name: self.ident(node.child(0)),
                 ty: node

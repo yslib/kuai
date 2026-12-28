@@ -1,0 +1,10 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/shape/invalid/slots.ku
+---
+(module
+  (let
+    (shape-pattern (error shape-slot) (error shape-slot) (error shape-slot) C)
+    (shape-of x))
+  (let (shape-pattern H W) (shape-of image))
+  (let next (index (shape-of image) 1)))

@@ -322,7 +322,6 @@ impl Grammar<'_> {
                     | Token::KwStruct
                     | Token::KwEnv
                     | Token::KwLet
-                    | Token::KwDim
                     | Token::At
             )
         )

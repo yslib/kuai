@@ -1,0 +1,6 @@
+func extents(x: f32[..S]) -> Shape { #x }
+let s: Shape = #image;
+let [..B, H, W, _] = s;
+let plane: f32[..B, H, W];
+let [] = #scalar;
+let sizes = [L | row in rows(x), let [L,] = #row];

@@ -151,6 +151,7 @@ impl<'a> Printer<'a> {
             Expr::Literal(literal) => self.literal(literal),
             Expr::Variable(name) => self.ident(name),
             Expr::Negate(e) => self.form("-", [self.expr(e)]),
+            Expr::ShapeOf(e) => self.form("shape-of", [self.expr(e)]),
             Expr::Not(e) => self.form("!", [self.expr(e)]),
             Expr::Binary { left, op, right } => {
                 self.form(op.symbol(), [self.expr(left), self.expr(right)])
@@ -207,8 +208,21 @@ impl<'a> Printer<'a> {
         self.form("range", parts)
     }
 
+    fn shape_pattern(&self, pattern: &ShapePattern) -> Doc<'a> {
+        self.form(
+            "shape-pattern",
+            pattern.slots.iter().map(|slot| match slot {
+                ShapeSlot::Name(name) => self.ident(name),
+                ShapeSlot::Hole(_) => self.form("hole", []),
+                ShapeSlot::Rest { name, .. } => self.form("rest", [self.ident(name)]),
+                ShapeSlot::Error(_) => self.error("shape-slot"),
+            }),
+        )
+    }
+
     fn pattern(&self, pattern: &Pattern) -> Doc<'a> {
         match pattern {
+            Pattern::Shape(pattern) => self.shape_pattern(pattern),
             Pattern::Name(name) => self.ident(name),
             Pattern::Tuple(items) => {
                 self.form("tuple", items.iter().map(|pattern| self.pattern(pattern)))
@@ -382,19 +396,9 @@ impl<'a> Printer<'a> {
                 }));
                 self.named("struct", self.ident(&decl.name), fields)
             }
-            DimDecl(dims) => self.form(
-                "dims",
-                dims.iter().map(|dim| {
-                    let mut parts = Vec::new();
-                    if let Some(x) = &dim.bound {
-                        parts.push(self.form("bound", [self.expr(x)]));
-                    }
-                    if let Some(x) = &dim.value {
-                        parts.push(self.expr(x));
-                    }
-                    self.named("dim", self.ident(&dim.name), parts)
-                }),
-            ),
+            ShapeLet { pattern, value } => {
+                self.form("let", [self.shape_pattern(pattern), self.expr(value)])
+            }
             VarDecl(var) => {
                 let mut parts = Vec::new();
                 if let Some(ty) = &var.ty {

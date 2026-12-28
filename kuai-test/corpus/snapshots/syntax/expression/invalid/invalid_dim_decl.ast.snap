@@ -2,4 +2,6 @@
 source: kuai-test/src/lib.rs
 input_file: kuai-test/corpus/cases/syntax/expression/invalid/invalid_dim_decl.ku
 ---
-(module (dims (dim M (error expr))))
+(module
+  (error stmt)
+  (let dim 128))

@@ -1,8 +1,0 @@
----
-source: kuai-test/src/lib.rs
-input_file: kuai-test/corpus/cases/syntax/expression/valid/dim_decl.ku
----
-(module
-  (dims (dim M) (dim N))
-  (dims (dim BLOCK_SIZE 32))
-  (dims (dim TILE_M (bound 8) 64)))

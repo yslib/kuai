@@ -16,7 +16,7 @@ symbol_ref ::= path;
 
 statement   ::= func_decl | struct_decl | for_stmt | if_stmt
               | (attribute_list simple_stmt) | block_expr | SEMI_COLON;
-simple_stmt ::= dim_decl_stmt | var_decl_stmt | break_stmt | continue_stmt
+simple_stmt ::= var_decl_stmt | break_stmt | continue_stmt
               | return_stmt | assign_or_expr_stmt;
 
 func_decl  ::= attribute_list KW_FUNC func_proto (block | SEMI_COLON);
@@ -33,9 +33,10 @@ struct_decl ::= attribute_list KW_STRUCT IDENTIFIER generic_param_list?
                 LBRACE (field_decl COMMA?)* RBRACE;
 field_decl  ::= IDENTIFIER COLON type_expr;
 
-dim_decl_stmt ::= KW_DIM dim_decl (COMMA dim_decl)* SEMI_COLON;
-dim_decl      ::= IDENTIFIER (COLON expr)? (ASSIGN expr)?;
-var_decl_stmt ::= KW_LET IDENTIFIER (COLON type_expr)? (ASSIGN expr)? SEMI_COLON;
+var_decl_stmt ::= KW_LET IDENTIFIER (COLON type_expr)? (ASSIGN expr)? SEMI_COLON
+                | KW_LET shape_pattern ASSIGN expr SEMI_COLON;
+shape_pattern ::= LBRACKET (shape_slot (COMMA shape_slot)* COMMA?)? RBRACKET;
+shape_slot    ::= DIM_NAME | "_" | (DOUBLE_DOT DIM_NAME);
 
 for_stmt ::= attribute_list KW_FOR IDENTIFIER KW_IN expr DOUBLE_DOT expr
              (KW_STEP expr)? block;
@@ -76,7 +77,7 @@ equality_expr    ::= comparison_expr ((EQ | NE) comparison_expr)*;
 comparison_expr  ::= term_expr ((LT | LE | GT | GE) term_expr)*;
 term_expr        ::= factor_expr ((PLUS | MINUS) factor_expr)*;
 factor_expr      ::= unary_expr ((STAR | SLASH | PERCENT) unary_expr)*;
-unary_expr       ::= ((MINUS | BANG) unary_expr) | (postfix_expr (POWER unary_expr)?);
+unary_expr       ::= ((MINUS | BANG | HASH) unary_expr) | (postfix_expr (POWER unary_expr)?);
 
 postfix_expr     ::= primary_expr postfix_op*;
 postfix_op       ::= member_access | call_op | index_op | namespace_access;
@@ -112,7 +113,7 @@ qualified_expr   ::= expr PIPE (non_generator COMMA)* generator_binding
                      (COMMA qualifier)* COMMA?;
 qualifier        ::= generator_binding | non_generator;
 generator_binding ::= pattern KW_IN generator_source;
-non_generator    ::= (KW_LET pattern ASSIGN expr) | expr;
+non_generator    ::= (KW_LET (pattern | shape_pattern) ASSIGN expr) | expr;
 pattern          ::= IDENTIFIER
                    | (LPAREN pattern COMMA (pattern (COMMA pattern)* COMMA?)? RPAREN);
 generator_source ::= expr (DOUBLE_DOT expr (KW_STEP expr)?)?;
@@ -123,7 +124,6 @@ KW_STRUCT   ::= "struct";
 KW_ENV      ::= "env";
 KW_RETURN   ::= "return";
 KW_LET      ::= "let";
-KW_DIM      ::= "dim";
 KW_IF       ::= "if";
 KW_ELSE     ::= "else";
 KW_FOR      ::= "for";
@@ -151,6 +151,7 @@ DIM_NAME        ::= #'(?:[a-zA-Z]|_[a-zA-Z0-9_])[a-zA-Z0-9_]*';
 
 AT           ::= "@";
 BANG         ::= "!";
+HASH         ::= "#";
 DOT          ::= ".";
 DOUBLE_DOT   ::= "..";
 COMMA        ::= ",";

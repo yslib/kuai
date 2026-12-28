@@ -116,6 +116,45 @@ fn pratt_wraps_the_lhs_and_only_lowering_discards_parens() {
 }
 
 #[test]
+fn shape_patterns_and_shape_queries_keep_their_own_delimiters() {
+    let input = "let [_, // batch\r\n ..B,H,] = #x[i];\n\
+                 let lengths = [L | row in rows, let [L] = #row];\n\
+                 let w = (#x)[1]; let axes = [H,W];";
+    assert_lossless("shape patterns", input);
+    let parsed = cst::parse(input);
+    assert!(parsed.is_ok(), "{:?}", parsed.diagnostics);
+    let tree = parsed.output.unwrap();
+    let texts = |kind| {
+        tree.postorder()
+            .filter(|n| n.kind() == kind)
+            .map(|n| n.text())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        texts(Kind::ShapePattern),
+        ["[_, // batch\r\n ..B,H,]", "[L]"]
+    );
+    assert_eq!(texts(Kind::LetQualifier), ["let [L] = #row"]);
+    assert_eq!(texts(Kind::ShapeOf), ["#x[i]", "#row", "#x"]);
+    assert_eq!(texts(Kind::Index), ["x[i]", "(#x)[1]"]);
+    assert_eq!(texts(Kind::Tensor), ["[H,W]"]);
+}
+
+#[test]
+fn shape_names_use_ordinary_identifiers() {
+    let parsed = cst::parse("let dim: Shape = #x; func f(n: dim) -> f32[n];");
+    assert!(parsed.is_ok(), "{:?}", parsed.diagnostics);
+    let tree = parsed.output.unwrap();
+    let names: Vec<_> = tree
+        .tokens()
+        .filter(|t| t.kind() == Token::Identifier)
+        .map(|t| t.text())
+        .collect();
+    assert_eq!(names, ["dim", "Shape", "x", "f", "n", "dim", "n"]);
+    assert!(tree.tokens().any(|t| t.kind() == Token::Hash));
+}
+
+#[test]
 fn semicolon_changes_block_structure() {
     let tail = cst::parse("func f(){ { x } }").output.unwrap();
     let stmt = cst::parse("func f(){ { x }; }").output.unwrap();

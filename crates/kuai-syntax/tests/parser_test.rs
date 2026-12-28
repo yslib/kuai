@@ -85,6 +85,110 @@ fn lexical_error_does_not_truncate_input() {
 }
 
 #[test]
+fn shape_of_binds_like_other_prefix_operators() {
+    for (expr, expected) in [
+        ("#x[i]", "(shape-of (index x i))"),
+        ("(#x)[i]", "(index (shape-of x) i)"),
+        ("#f(x).a", "(shape-of (member (call f x) a))"),
+        ("#x ** 2 * y", "(* (shape-of (** x 2)) y)"),
+        ("#(x + y)", "(shape-of (+ x y))"),
+        ("!#x", "(! (shape-of x))"),
+    ] {
+        let source = format!("let s = {expr};");
+        let ast = valid_ast(Path::new(expr), &source);
+        assert_eq!(ast, format!("(module (let s {expected}))"), "{expr}");
+    }
+}
+
+#[test]
+fn shape_slots_preserve_source_ranges() {
+    use syntax::ast::{Expr, ShapeSlot, StmtImpl};
+
+    let source = "let [..batch, _, W,] = #image;";
+    let module = Parser::new(source, &mut Interner::new())
+        .parse()
+        .output
+        .unwrap();
+    let StmtImpl::ShapeLet {
+        pattern,
+        value: Expr::ShapeOf(_),
+    } = &module.stmts[0].stmt
+    else {
+        panic!("expected a shape pattern and a shape query");
+    };
+    let [
+        ShapeSlot::Rest { name, span },
+        ShapeSlot::Hole(hole),
+        ShapeSlot::Name(width),
+    ] = pattern.slots.as_slice()
+    else {
+        panic!("expected rest, hole and name");
+    };
+    assert_eq!(&source[pattern.span.clone()], "[..batch, _, W,]");
+    assert_eq!(&source[span.clone()], "..batch");
+    assert_eq!(&source[name.span.clone()], "batch");
+    assert_eq!(&source[hole.clone()], "_");
+    assert_eq!(&source[width.span.clone()], "W");
+}
+
+#[test]
+fn shape_syntax_defers_name_resolution_and_solvability() {
+    for source in [
+        "func f(x: f32[N+1], y: f32[n], n: i64) -> f32[N];",
+        "func f(x: f32[M*N,K/0,..A,..B]) -> f32[Q] where K == 0, K > 0;",
+        "func f(n: f64, x: f32[n]) -> f32[n];",
+        "let [..B,N,N,..C] = value;",
+        "let [] = #x;",
+    ] {
+        let result = cst::parse(source);
+        assert!(result.is_ok(), "{source}: {:?}", result.diagnostics);
+    }
+}
+
+#[test]
+fn shape_errors_preserve_the_following_declaration() {
+    use syntax::ast::StmtImpl;
+
+    for invalid in [
+        "dim M, N;",
+        "dim TILE : 8 = 64;",
+        "let [N+1] = #x;",
+        "let [a[i,j], B] = #x;",
+        "let [M, ..B+1] = #x;",
+        "let [M] = ;",
+        "let [M, N] = #x",
+        "let [M",
+        "let [..] = #x;",
+        "let [.._] = #x;",
+        "let [M,N = #x;",
+        "let [M,N];",
+        "let [M]: Shape = #x;",
+        "let s = #;",
+        "let s = [..S,N];",
+        "let x: f32[#a];",
+        "func f(x: f32[N]) where #x == N;",
+        "func f(s: ..S);",
+        "func f() -> ..S;",
+        "let x: f32[..#a];",
+        "let x = [n | [n] in items];",
+        "let x = [n | let [n] = #a];",
+        "let x = [n | a in items, let [n+1] = #a];",
+    ] {
+        let source = format!("{invalid}\nlet survived = 1;");
+        let mut interner = Interner::new();
+        let result = Parser::new(&source, &mut interner).parse();
+        assert!(result.has_errors(), "unexpectedly accepted {invalid}");
+        let module = result.output.unwrap();
+        let last = module.stmts.last().unwrap();
+        let StmtImpl::VarDecl(var) = &last.stmt else {
+            panic!("lost declaration after {invalid}")
+        };
+        assert_eq!(interner.resolve(&var.name.id), "survived", "{invalid}");
+        assert_eq!(&source[last.span.clone()], "let survived = 1;", "{invalid}");
+    }
+}
+
+#[test]
 fn invalid_index_separator_preserves_next_index_and_statement() {
     use syntax::ast::{Expr, StmtImpl};
 

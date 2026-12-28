@@ -1,0 +1,18 @@
+---
+source: kuai-test/src/lib.rs
+input_file: kuai-test/corpus/cases/syntax/shape/valid/destructure.ku
+---
+(module
+  (func extents
+    (params (param x (tensor-type f32 (axes (splice S)))))
+    (returns Shape)
+    (block (tail (shape-of x))))
+  (let s (type Shape) (shape-of image))
+  (let (shape-pattern (rest B) H W (hole)) s)
+  (let plane (type (tensor-type f32 (axes (splice B) H W))))
+  (let (shape-pattern) (shape-of scalar))
+  (let sizes
+    (comprehension
+      L
+      (in row (call rows x))
+      (let (shape-pattern L) (shape-of row)))))

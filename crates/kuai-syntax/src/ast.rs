@@ -116,14 +116,6 @@ pub struct Path {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct DimDecl {
-    pub name: Ident,
-    pub bound: Option<Expr>, // dim M: 16, multiple 16
-    pub value: Option<Expr>, // dim M = 128
-    pub span: Span,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct VarDecl {
     pub name: Ident,
     pub ty: Option<TypeExpr>,
@@ -144,8 +136,11 @@ pub enum StmtImpl {
     Env(EnvDecl),
     Function(FuncDecl),
     Struct(StructDecl),
-    DimDecl(Vec<DimDecl>), // support multi-dim declaration: dim M = 128, N = 256
     VarDecl(VarDecl),
+    ShapeLet {
+        pattern: ShapePattern,
+        value: Expr,
+    },
     Assignment {
         target: Expr,
         value: Expr,
@@ -259,7 +254,7 @@ pub enum Axis {
     Error(Span),
 }
 
-/// Restricted symbolic extent expression. Positivity, name resolution and
+/// Restricted symbolic extent expression. Non-negativity, name resolution and
 /// arithmetic validity are checked by later semantic stages.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DimExpr {
@@ -366,6 +361,7 @@ pub enum Expr {
     Variable(Ident),
     Negate(Box<Expr>),
     Not(Box<Expr>),
+    ShapeOf(Box<Expr>),
 
     // Binary operation: a + b
     Binary {
@@ -436,6 +432,23 @@ pub struct QualifiedExpr {
 pub enum Pattern {
     Name(Ident),
     Tuple(Vec<Pattern>),
+    Shape(ShapePattern),
+}
+
+/// Bracketed pattern after `let`. Unlike a type axis, a slot cannot
+/// contain arithmetic. Its position and spelling are preserved for binding.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapePattern {
+    pub slots: Vec<ShapeSlot>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ShapeSlot {
+    Name(Ident),
+    Hole(Span),
+    Rest { name: Ident, span: Span },
+    Error(Span),
 }
 
 #[derive(Debug, Clone, PartialEq)]
